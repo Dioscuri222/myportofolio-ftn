@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="light">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -8,7 +8,7 @@
       name="description"
       content="Fasya Tri Nugroho (Dioscuri222) · Software Engineer crafting backend systems, modern web applications, and cloud architectures."
     />
-    <meta name="theme-color" content="#07111e" />
+    <meta name="theme-color" content="#F3F8F9" />
     <meta
       property="og:title"
       content="Fasya Tri Nugroho · Software Engineer Portfolio"
@@ -18,6 +18,24 @@
       content="Fasya Tri Nugroho (Dioscuri222) · Software Engineer crafting backend systems, modern web applications, and cloud architectures."
     />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('ocean-theme');
+          var theme =
+            saved === 'dark' || saved === 'light'
+              ? saved
+              : window.matchMedia('(prefers-color-scheme: dark)').matches
+              ? 'dark'
+              : 'light';
+          document.documentElement.dataset.theme = theme;
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) {
+            meta.setAttribute('content', theme === 'dark' ? '#04151F' : '#F3F8F9');
+          }
+        } catch (e) {}
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

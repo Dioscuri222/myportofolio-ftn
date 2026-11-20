@@ -1,14 +1,26 @@
 import {
   CSSProperties,
   FormEvent,
+  KeyboardEvent as ReactKeyboardEvent,
   ReactNode,
+  useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
 } from 'react';
 import Lenis from 'lenis';
-import { initHeroCanvas } from './webgl/heroCanvas';
+import {
+  HeroCanvasController,
+  initHeroCanvas,
+  OceanTheme,
+} from './webgl/heroCanvas';
+import imgLocalAi from './assets/images/project_local_ai_infra_1795188550548.jpg';
+import imgDistributed from './assets/images/project_distributed_engine_1794588879854.jpg';
+import imgTelemetry from './assets/images/project_observability_suite_1794588879851.jpg';
+import imgCompiler from './assets/images/project_compiler_toolchain_1794588882253.jpg';
+import imgWorkbench from './assets/images/hero_engineer_workspace_1794588878180.jpg';
 
 type CredentialCategory = 'tech' | 'esports' | 'all';
 type InquiryScope =
@@ -57,6 +69,12 @@ interface StatItem {
   label: string;
 }
 
+interface FormErrors {
+  name?: string;
+  email?: string;
+  message?: string;
+}
+
 const PROFILE = {
   name: 'Fasya Tri Nugroho',
   alias: 'Dioscuri222',
@@ -90,7 +108,7 @@ const PORTFOLIO_PROJECTS: ProjectItem[] = [
       'Local LLM',
       'VRAM Optimization',
     ],
-    image: '/src/assets/images/project_local_ai_infra_1795188550548.jpg',
+    image: imgLocalAi,
     repoUrl: PROFILE.githubUrl,
   },
   {
@@ -106,7 +124,7 @@ const PORTFOLIO_PROJECTS: ProjectItem[] = [
     outcome:
       'Consistent event throughput across services without synchronous request bottlenecks.',
     stack: ['TypeScript', 'Node.js', 'PostgreSQL', 'Redis'],
-    image: '/src/assets/images/project_distributed_engine_1794588879854.jpg',
+    image: imgDistributed,
     repoUrl: PROFILE.githubUrl,
   },
   {
@@ -122,7 +140,7 @@ const PORTFOLIO_PROJECTS: ProjectItem[] = [
     outcome:
       'Instant anomaly inspection through a calm, high-contrast operational interface.',
     stack: ['React 19', 'TypeScript', 'WebSockets'],
-    image: '/src/assets/images/project_observability_suite_1794588879851.jpg',
+    image: imgTelemetry,
     repoUrl: PROFILE.githubUrl,
   },
   {
@@ -138,7 +156,7 @@ const PORTFOLIO_PROJECTS: ProjectItem[] = [
     outcome:
       'Eliminated manual client drift between backend handlers and frontend consumers.',
     stack: ['TypeScript', 'AST Parser', 'Node CLI'],
-    image: '/src/assets/images/project_compiler_toolchain_1794588882253.jpg',
+    image: imgCompiler,
     repoUrl: PROFILE.githubUrl,
   },
   {
@@ -154,7 +172,7 @@ const PORTFOLIO_PROJECTS: ProjectItem[] = [
     outcome:
       'Repeatable engineering baselines ready for production deployment and experimentation.',
     stack: ['AWS', 'Linux', 'Docker', 'CI/CD'],
-    image: '/src/assets/images/hero_engineer_workspace_1794588878180.jpg',
+    image: imgWorkbench,
     repoUrl: PROFILE.githubUrl,
   },
 ];
@@ -306,18 +324,49 @@ const NAV_ITEMS = [
   { num: '06', label: 'Contact', target: 'contact', isContact: true },
 ];
 
+const CRED_TABS: { id: CredentialCategory; label: string }[] = [
+  { id: 'tech', label: 'Technical (AWS & Cisco)' },
+  { id: 'esports', label: 'Competitive Esports' },
+  { id: 'all', label: `All (${CREDENTIAL_ITEMS.length})` },
+];
+
+const SCOPE_OPTIONS: InquiryScope[] = [
+  'Full-Time Role',
+  'Backend Systems',
+  'Full-Stack Web',
+  'Cloud & AI',
+];
+
 /* ============================================================================
-   SVG ICONS
+   CUSTOM MARITIME SVG ICONS (No generic sparkle/AI icon set)
    ============================================================================ */
-function LogoMark() {
+function OceanWaveMark() {
   return (
-    <svg viewBox="0 0 48 48" width="1em" height="1em" fill="currentColor" aria-hidden="true">
-      <path d="M24 2c2.2 13.8 7.9 19.6 22 22-14.1 2.4-19.8 8.2-22 22-2.2-13.8-7.9-19.6-22-22 14.1-2.4 19.8-8.2 22-22Z" />
+    <svg
+      viewBox="0 0 32 32"
+      width="1em"
+      height="1em"
+      fill="none"
+      aria-hidden="true"
+    >
+      <path
+        d="M3.5 19.5C7 15.8 10.5 15.8 14 19.5C17.5 23.2 21 23.2 24.5 19.5C26 17.9 27.3 17 28.5 16.5"
+        stroke="currentColor"
+        strokeWidth="2.4"
+        strokeLinecap="round"
+      />
+      <path
+        d="M3.5 12C7 8.3 10.5 8.3 14 12C17.5 15.7 21 15.7 24.5 12C26 10.4 27.3 9.5 28.5 9"
+        stroke="currentColor"
+        strokeWidth="2.2"
+        strokeLinecap="round"
+        opacity="0.72"
+      />
     </svg>
   );
 }
 
-function ArrowRightIcon() {
+function NauticalCompassIcon() {
   return (
     <svg
       viewBox="0 0 24 24"
@@ -325,12 +374,51 @@ function ArrowRightIcon() {
       height="1em"
       fill="none"
       stroke="currentColor"
-      strokeWidth="2"
+      strokeWidth="1.4"
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
     >
-      <path d="M5 12h14M13 6l6 6-6 6" />
+      <circle cx="12" cy="12" r="9.25" />
+      <polygon points="15.8 8.2 13.7 13.7 8.2 15.8 10.3 10.3 15.8 8.2" />
+      <path d="M12 2.75v2M12 19.25v2M2.75 12h2M19.25 12h2" />
+    </svg>
+  );
+}
+
+function SunSurfaceIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width="1em"
+      height="1em"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.1"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <circle cx="12" cy="12" r="4" />
+      <path d="M12 3v2M12 19v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M3 12h2M19 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" />
+    </svg>
+  );
+}
+
+function DeepMoonIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width="1em"
+      height="1em"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.1"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11Z" />
     </svg>
   );
 }
@@ -371,25 +459,6 @@ function ArrowDownIcon() {
   );
 }
 
-function GlobeIcon() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      width="1em"
-      height="1em"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.4"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <circle cx="12" cy="12" r="9.25" />
-      <path d="M12 2.75c2.6 2.3 4 5.8 4 9.25s-1.4 6.95-4 9.25c-2.6-2.3-4-5.8-4-9.25s1.4-6.95 4-9.25zM2.75 12h18.5" />
-    </svg>
-  );
-}
-
 function CloseIcon() {
   return (
     <svg
@@ -423,6 +492,191 @@ function MenuIcon() {
     >
       <path d="M4 6h16M4 12h16M4 18h16" />
     </svg>
+  );
+}
+
+function OceanWaveHorizon({ className }: { className: string }) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 1440 72"
+      preserveAspectRatio="none"
+      aria-hidden="true"
+    >
+      <path
+        fill="currentColor"
+        d="M0,44 C220,8 420,68 720,38 C1020,8 1220,56 1440,26 L1440,72 L0,72 Z"
+      />
+    </svg>
+  );
+}
+
+/* ============================================================================
+   TRANSITIONS-DEV COMPONENTS: SLIDING TABS + ANIMATED MODAL + SUCCESS CHECK
+   ============================================================================ */
+function SlidingTabs<T extends string>({
+  items,
+  value,
+  onChange,
+  ariaLabel,
+  className = '',
+}: {
+  items: { id: T; label: string }[];
+  value: T;
+  onChange: (next: T) => void;
+  ariaLabel: string;
+  className?: string;
+}) {
+  const barRef = useRef<HTMLDivElement | null>(null);
+  const pillRef = useRef<HTMLSpanElement | null>(null);
+  const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const mountedRef = useRef(false);
+
+  const syncPill = useCallback(
+    (animate: boolean) => {
+      const pill = pillRef.current;
+      const activeTab = tabRefs.current[value];
+      if (!pill || !activeTab) return;
+
+      if (!animate) {
+        const prev = pill.style.transition;
+        pill.style.transition = 'none';
+        pill.style.transform = `translateX(${activeTab.offsetLeft}px)`;
+        pill.style.width = `${activeTab.offsetWidth}px`;
+        void pill.offsetWidth;
+        pill.style.transition = prev;
+      } else {
+        pill.style.transform = `translateX(${activeTab.offsetLeft}px)`;
+        pill.style.width = `${activeTab.offsetWidth}px`;
+      }
+    },
+    [value]
+  );
+
+  useLayoutEffect(() => {
+    syncPill(mountedRef.current);
+    mountedRef.current = true;
+  }, [syncPill]);
+
+  useEffect(() => {
+    const onResize = () => syncPill(false);
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, [syncPill]);
+
+  const handleKeyDown = (e: ReactKeyboardEvent<HTMLButtonElement>, idx: number) => {
+    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+    e.preventDefault();
+    const nextIdx =
+      e.key === 'ArrowRight'
+        ? (idx + 1) % items.length
+        : (idx - 1 + items.length) % items.length;
+    const nextItem = items[nextIdx];
+    onChange(nextItem.id);
+    tabRefs.current[nextItem.id]?.focus();
+  };
+
+  return (
+    <div
+      ref={barRef}
+      className={`t-tabs ocean-tabs ${className}`}
+      role="tablist"
+      aria-label={ariaLabel}
+    >
+      <span ref={pillRef} className="t-tabs-pill" aria-hidden="true" />
+      {items.map((item, idx) => {
+        const selected = item.id === value;
+        return (
+          <button
+            key={item.id}
+            ref={(el) => {
+              tabRefs.current[item.id] = el;
+            }}
+            type="button"
+            role="tab"
+            aria-selected={selected}
+            tabIndex={selected ? 0 : -1}
+            className="t-tab"
+            onClick={() => onChange(item.id)}
+            onKeyDown={(e) => handleKeyDown(e, idx)}
+          >
+            {item.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function useAnimatedModal(isOpen: boolean) {
+  const [rendered, setRendered] = useState(isOpen);
+  const [phase, setPhase] = useState<'open' | 'closing' | 'idle'>(
+    isOpen ? 'open' : 'idle'
+  );
+
+  useEffect(() => {
+    const closeMs =
+      parseFloat(
+        getComputedStyle(document.documentElement).getPropertyValue(
+          '--modal-close-dur'
+        )
+      ) || 150;
+
+    if (isOpen) {
+      setRendered(true);
+      const id = requestAnimationFrame(() => {
+        setPhase('open');
+      });
+      return () => cancelAnimationFrame(id);
+    }
+
+    if (rendered) {
+      setPhase('closing');
+      const timer = window.setTimeout(() => {
+        setRendered(false);
+        setPhase('idle');
+      }, closeMs);
+      return () => window.clearTimeout(timer);
+    }
+  }, [isOpen, rendered]);
+
+  return { rendered, phase };
+}
+
+function CalibratedSuccessCheck() {
+  const wrapperRef = useRef<HTMLSpanElement | null>(null);
+  const pathRef = useRef<SVGPathElement | null>(null);
+
+  useEffect(() => {
+    const wrapper = wrapperRef.current;
+    const path = pathRef.current;
+    if (!wrapper || !path) return;
+    const len = Math.ceil(path.getTotalLength()) + 1;
+    path.style.strokeDasharray = String(len);
+    path.style.strokeDashoffset = String(len);
+    wrapper.setAttribute('data-state', 'out');
+    void wrapper.offsetWidth;
+    wrapper.setAttribute('data-state', 'in');
+  }, []);
+
+  return (
+    <span
+      ref={wrapperRef}
+      className="t-success-check"
+      data-state="out"
+      aria-hidden="true"
+    >
+      <svg viewBox="0 0 32 32" width="32" height="32" fill="none">
+        <path
+          ref={pathRef}
+          d="M7 16.5L13.2 22.5L25 10"
+          stroke="currentColor"
+          strokeWidth="2.8"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+    </span>
   );
 }
 
@@ -460,7 +714,7 @@ function useInViewOnce(gate = true) {
 function RevealBlock({
   children,
   delay = 0,
-  y = 22,
+  y = 12,
   scale = 1,
   gate = true,
   className = '',
@@ -495,7 +749,7 @@ function LineReveal({
   as: Tag = 'h2',
   className = '',
   delay = 0,
-  stagger = 110,
+  stagger = 40,
   gate = true,
 }: {
   lines: string[];
@@ -549,7 +803,9 @@ function WordReveal({
           <span
             key={`p-${i}`}
             className="word-unit"
-            style={{ '--word-delay': `${i * 35}ms` } as CSSProperties}
+            style={
+              { '--word-delay': `${Math.min(i * 18, 220)}ms` } as CSSProperties
+            }
           >
             {w}
           </span>
@@ -561,7 +817,10 @@ function WordReveal({
               className="word-unit"
               style={
                 {
-                  '--word-delay': `${(primaryWords.length + i) * 35}ms`,
+                  '--word-delay': `${Math.min(
+                    (primaryWords.length + i) * 18,
+                    280
+                  )}ms`,
                 } as CSSProperties
               }
             >
@@ -602,10 +861,21 @@ function formatClock(now: Date) {
   };
 }
 
+function getInitialTheme(): OceanTheme {
+  if (typeof document !== 'undefined') {
+    const attr = document.documentElement.dataset.theme;
+    if (attr === 'dark' || attr === 'light') return attr;
+  }
+  return 'light';
+}
+
 /* ============================================================================
    MAIN APPLICATION
    ============================================================================ */
 export default function App() {
+  const [theme, setTheme] = useState<OceanTheme>(getInitialTheme);
+  const [toggleInitialized, setToggleInitialized] = useState(false);
+
   const [loaderProgress, setLoaderProgress] = useState(0);
   const [loaderExiting, setLoaderExiting] = useState(false);
   const [loaderMounted, setLoaderMounted] = useState(true);
@@ -617,18 +887,29 @@ export default function App() {
 
   const [credCategory, setCredCategory] = useState<CredentialCategory>('tech');
   const [activeProject, setActiveProject] = useState<ProjectItem | null>(null);
+  const [lastProject, setLastProject] = useState<ProjectItem | null>(null);
   const [activeCredModal, setActiveCredModal] = useState<CredentialItem | null>(
     null
   );
+  const [lastCredModal, setLastCredModal] = useState<CredentialItem | null>(
+    null
+  );
+  const [pdfLoaded, setPdfLoaded] = useState(false);
 
-  // Contact form state
+  // Contact form state (with explicit validation + error states per R-27)
   const [scope, setScope] = useState<InquiryScope>('Full-Time Role');
   const [senderName, setSenderName] = useState('');
   const [senderEmail, setSenderEmail] = useState('');
   const [senderMsg, setSenderMsg] = useState('');
+  const [formErrors, setFormErrors] = useState<FormErrors>({});
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [copiedEmail, setCopiedEmail] = useState(false);
+
+  // Toast feedback state
+  const [toastMsg, setToastMsg] = useState('');
+  const [toastOpen, setToastOpen] = useState(false);
+  const toastTimerRef = useRef<number | null>(null);
 
   // Scroll-driven stats values
   const [statCounts, setStatCounts] = useState<Record<string, number>>({
@@ -639,49 +920,81 @@ export default function App() {
   });
 
   const heroCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const heroControllerRef = useRef<HeroCanvasController | null>(null);
   const heroNameStageRef = useRef<HTMLDivElement | null>(null);
   const statsPanelRef = useRef<HTMLDivElement | null>(null);
   const lenisRef = useRef<Lenis | null>(null);
   const copyTimerRef = useRef<number | null>(null);
 
-  // 1. Adaptive rem grid scale-up above 1920px
+  // Preserve modal payloads while closing animation finishes
   useEffect(() => {
-    const applyAdaptiveGrid = () => {
-      const FONT_BASE = 16;
-      const baseWidth = 1920;
-      const coef = 0.6666;
-      const w = window.innerWidth;
-      const widthReduction = ((baseWidth - w) / baseWidth) * 100;
-      const size = FONT_BASE - (FONT_BASE * (widthReduction * coef)) / 100;
-      if (size > FONT_BASE) {
-        document.documentElement.style.fontSize = `${size}px`;
-      } else {
-        document.documentElement.style.removeProperty('font-size');
-      }
-    };
-    applyAdaptiveGrid();
-    window.addEventListener('resize', applyAdaptiveGrid);
-    return () => {
-      window.removeEventListener('resize', applyAdaptiveGrid);
-      document.documentElement.style.removeProperty('font-size');
-    };
+    if (activeProject) setLastProject(activeProject);
+  }, [activeProject]);
+
+  useEffect(() => {
+    if (activeCredModal) {
+      setLastCredModal(activeCredModal);
+      setPdfLoaded(false);
+    }
+  }, [activeCredModal]);
+
+  const contactModal = useAnimatedModal(contactOpen);
+  const projectModal = useAnimatedModal(activeProject !== null);
+  const credModal = useAnimatedModal(activeCredModal !== null);
+
+  const showToast = useCallback((message: string) => {
+    setToastMsg(message);
+    setToastOpen(true);
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+    }
+    toastTimerRef.current = window.setTimeout(() => {
+      setToastOpen(false);
+    }, 2600);
   }, []);
 
-  // 2. Lenis smooth scroll + 2D Hero WebGL2 canvas
+  // 1. Sync Ocean Theme to DOM, localStorage, theme-color meta, and WebGL canvas
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    try {
+      localStorage.setItem('ocean-theme', theme);
+    } catch {
+      // Ignore storage errors in restricted browsing modes
+    }
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) {
+      meta.setAttribute('content', theme === 'dark' ? '#04151F' : '#F3F8F9');
+    }
+    heroControllerRef.current?.setTheme(theme);
+  }, [theme]);
+
+  const handleToggleTheme = () => {
+    setToggleInitialized(true);
+    setTheme((prev) => {
+      const next: OceanTheme = prev === 'light' ? 'dark' : 'light';
+      showToast(
+        next === 'dark'
+          ? 'Switched to Deep Pelagic ocean mode'
+          : 'Switched to Sunlit Shallows ocean mode'
+      );
+      return next;
+    });
+  };
+
+  // 2. Lenis smooth scroll + Interactive WebGL2 Ocean canvas
   useEffect(() => {
     window.scrollTo(0, 0);
     const prefersReduced = window.matchMedia(
       '(prefers-reduced-motion: reduce)'
     ).matches;
 
-    const cleanupHero = initHeroCanvas(heroCanvasRef.current);
+    const controller = initHeroCanvas(heroCanvasRef.current, getInitialTheme());
+    heroControllerRef.current = controller;
 
     let curMx = 50;
     let curMy = 50;
     let tgtMx = 50;
     let tgtMy = 50;
-    let curAlpha = 0.35;
-    let tgtAlpha = 0.35;
 
     const onHeroPointerMove = (e: PointerEvent) => {
       const stage = heroNameStageRef.current;
@@ -690,11 +1003,6 @@ export default function App() {
       if (!rect.width || !rect.height) return;
       tgtMx = ((e.clientX - rect.left) / rect.width) * 100;
       tgtMy = ((e.clientY - rect.top) / rect.height) * 100;
-      tgtAlpha = 1;
-    };
-
-    const onHeroPointerLeave = () => {
-      tgtAlpha = 0.35;
     };
 
     let lenis: Lenis | null = null;
@@ -703,7 +1011,6 @@ export default function App() {
       window.addEventListener('pointermove', onHeroPointerMove, {
         passive: true,
       });
-      document.addEventListener('pointerleave', onHeroPointerLeave);
       lenis = new Lenis({ smoothWheel: true });
       lenisRef.current = lenis;
       const raf = (t: number) => {
@@ -712,10 +1019,8 @@ export default function App() {
         if (stage) {
           curMx += (tgtMx - curMx) * 0.1;
           curMy += (tgtMy - curMy) * 0.1;
-          curAlpha += (tgtAlpha - curAlpha) * 0.08;
           stage.style.setProperty('--mx', `${curMx.toFixed(2)}%`);
           stage.style.setProperty('--my', `${curMy.toFixed(2)}%`);
-          stage.style.setProperty('--spot-alpha', curAlpha.toFixed(3));
         }
         rafId = requestAnimationFrame(raf);
       };
@@ -723,16 +1028,16 @@ export default function App() {
     }
 
     return () => {
-      cleanupHero();
+      controller.destroy();
+      heroControllerRef.current = null;
       window.removeEventListener('pointermove', onHeroPointerMove);
-      document.removeEventListener('pointerleave', onHeroPointerLeave);
       cancelAnimationFrame(rafId);
       lenis?.destroy();
       lenisRef.current = null;
     };
   }, []);
 
-  // 3. PageLoader 000 -> 100 curtain animation
+  // 3. PageLoader 000 -> 100 curtain animation (snappy 900ms fill)
   useEffect(() => {
     const prefersReduced = window.matchMedia(
       '(prefers-reduced-motion: reduce)'
@@ -745,7 +1050,7 @@ export default function App() {
       return;
     }
 
-    const FILL_MS = 1300;
+    const FILL_MS = 900;
     const start = performance.now();
     let rafId = 0;
     let exitTimer = 0;
@@ -766,7 +1071,7 @@ export default function App() {
         exitTimer = window.setTimeout(() => {
           setReady(true);
           setLoaderMounted(false);
-        }, 680);
+        }, 520);
       }
     };
 
@@ -777,7 +1082,7 @@ export default function App() {
     };
   }, []);
 
-  // 4. Unified Scroll Lock (Loader OR any overlay)
+  // 4. Unified Scroll Lock
   useEffect(() => {
     const locked =
       loaderMounted ||
@@ -789,20 +1094,14 @@ export default function App() {
     const html = document.documentElement;
     if (locked) {
       lenisRef.current?.stop();
-      html.style.position = 'relative';
       html.style.overflow = 'hidden';
-      html.style.height = '100%';
     } else {
       lenisRef.current?.start();
-      html.style.removeProperty('position');
       html.style.removeProperty('overflow');
-      html.style.removeProperty('height');
     }
 
     return () => {
-      html.style.removeProperty('position');
       html.style.removeProperty('overflow');
-      html.style.removeProperty('height');
     };
   }, [loaderMounted, navOpen, contactOpen, activeProject, activeCredModal]);
 
@@ -814,7 +1113,19 @@ export default function App() {
     return () => window.clearInterval(id);
   }, []);
 
-  // 6. Escape key handler for overlays
+  // 6. Escape key handler for all overlays
+  const handleCloseContact = useCallback(() => {
+    setContactOpen(false);
+    window.setTimeout(() => {
+      setSubmitted(false);
+      setSubmitting(false);
+      setFormErrors({});
+      setSenderName('');
+      setSenderEmail('');
+      setSenderMsg('');
+    }, 220);
+  }, []);
+
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
@@ -825,9 +1136,9 @@ export default function App() {
     };
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
-  }, [navOpen, contactOpen, activeProject, activeCredModal]);
+  }, [navOpen, contactOpen, activeProject, activeCredModal, handleCloseContact]);
 
-  // 7. Stats Scroll-Driven Count-Up (top bottom -> center center)
+  // 7. Stats Scroll-Driven Count-Up
   useEffect(() => {
     const prefersReduced = window.matchMedia(
       '(prefers-reduced-motion: reduce)'
@@ -852,7 +1163,6 @@ export default function App() {
       if (!el) return;
       const rect = el.getBoundingClientRect();
       const vh = window.innerHeight || 1;
-      // progress 0 when panel top hits viewport bottom, 1 when panel center reaches viewport center
       const startTop = vh;
       const endTop = vh * 0.5 - rect.height * 0.5;
       const denom = Math.max(1, startTop - endTop);
@@ -880,33 +1190,42 @@ export default function App() {
     window.setTimeout(() => {
       const top = el.getBoundingClientRect().top + window.scrollY;
       window.scrollTo({ top, behavior: 'smooth' });
-    }, 50);
+    }, 40);
   };
 
   const handleOpenContact = (presetScope?: InquiryScope) => {
     if (presetScope) setScope(presetScope);
+    setFormErrors({});
     setContactOpen(true);
-  };
-
-  const handleCloseContact = () => {
-    setContactOpen(false);
-    window.setTimeout(() => {
-      setSubmitted(false);
-      setSubmitting(false);
-      setSenderName('');
-      setSenderEmail('');
-      setSenderMsg('');
-    }, 300);
   };
 
   const handleContactSubmit = (e: FormEvent) => {
     e.preventDefault();
     if (submitting) return;
+
+    const nextErrors: FormErrors = {};
+    if (!senderName.trim()) {
+      nextErrors.name = 'Please enter your name.';
+    }
+    if (!senderEmail.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(senderEmail)) {
+      nextErrors.email = 'Please enter a valid email address.';
+    }
+    if (senderMsg.trim().length < 8) {
+      nextErrors.message =
+        'Please share at least a brief note about the project or role.';
+    }
+
+    if (Object.keys(nextErrors).length > 0) {
+      setFormErrors(nextErrors);
+      return;
+    }
+
+    setFormErrors({});
     setSubmitting(true);
     window.setTimeout(() => {
       setSubmitting(false);
       setSubmitted(true);
-    }, 380);
+    }, 320);
   };
 
   const handleCopyEmail = () => {
@@ -914,6 +1233,7 @@ export default function App() {
       navigator.clipboard.writeText(PROFILE.email).catch(() => {});
     }
     setCopiedEmail(true);
+    showToast(`Copied ${PROFILE.email} to clipboard`);
     if (copyTimerRef.current !== null) {
       window.clearTimeout(copyTimerRef.current);
     }
@@ -946,6 +1266,8 @@ export default function App() {
       ? CREDENTIAL_ITEMS
       : CREDENTIAL_ITEMS.filter((c) => c.category === credCategory);
 
+  const isDark = theme === 'dark';
+
   return (
     <>
       <a href="#main" className="skip-link">
@@ -953,7 +1275,7 @@ export default function App() {
       </a>
 
       {/* =====================================================================
-          PAGE LOADER (000 -> 100 Curtain)
+          PAGE LOADER (Ocean Depth Curtain)
          ===================================================================== */}
       {loaderMounted && (
         <div
@@ -965,12 +1287,12 @@ export default function App() {
           <div className="loader-center">
             <div className="loader-brand">
               <span className="loader-mark">
-                <LogoMark />
+                <OceanWaveMark />
               </span>
               <span>{PROFILE.name}</span>
             </div>
             <p className="loader-tagline">
-              Software systems, shipped with quiet precision.
+              Software systems engineered for depth, clarity, and endurance.
             </p>
           </div>
 
@@ -982,7 +1304,7 @@ export default function App() {
               />
             </div>
             <div className="loader-meta">
-              <span>Loading</span>
+              <span>Charting surface</span>
               <span className="loader-count tabular-nums">
                 {String(loaderProgress).padStart(3, '0')}
               </span>
@@ -992,7 +1314,7 @@ export default function App() {
       )}
 
       {/* =====================================================================
-          OVERLAID HEADER
+          OVERLAID HEADER (Navigation + Dual Ocean Mode Switch)
          ===================================================================== */}
       <header className={`site-header${ready ? ' is-ready' : ''}`}>
         <div className="shell header-row">
@@ -1002,7 +1324,7 @@ export default function App() {
             onClick={() => scrollToSection('home')}
           >
             <span className="brand-btn-mark">
-              <LogoMark />
+              <OceanWaveMark />
             </span>
             <span>{PROFILE.name}</span>
           </button>
@@ -1026,13 +1348,47 @@ export default function App() {
 
           <div className="header-right">
             <div className="clock-chip" aria-label="Local time">
-              <span className="clock-label">Local time</span>
               <span className="clock-time tabular-nums">{clock.time}</span>
               <span className="clock-dot" aria-hidden="true">
-                •
+                ·
               </span>
-              <span className="clock-date">{clock.date}</span>
+              <span>{clock.date}</span>
             </div>
+
+            <button
+              type="button"
+              role="switch"
+              aria-checked={isDark}
+              aria-label={
+                isDark
+                  ? 'Switch to Sunlit Shallows light ocean theme'
+                  : 'Switch to Deep Pelagic dark ocean theme'
+              }
+              className={`theme-toggle-btn t-toggle${
+                toggleInitialized ? ' is-init' : ''
+              }`}
+              data-on={isDark ? 'true' : 'false'}
+              onClick={handleToggleTheme}
+            >
+              <span className="theme-toggle-label">
+                {isDark ? 'Deep' : 'Shallows'}
+              </span>
+              <span className="theme-toggle-track" aria-hidden="true">
+                <span className="theme-toggle-thumb t-toggle-thumb">
+                  <span
+                    className="t-icon-swap"
+                    data-state={isDark ? 'b' : 'a'}
+                  >
+                    <span className="t-icon" data-icon="a">
+                      <SunSurfaceIcon />
+                    </span>
+                    <span className="t-icon" data-icon="b">
+                      <DeepMoonIcon />
+                    </span>
+                  </span>
+                </span>
+              </span>
+            </button>
 
             <button
               type="button"
@@ -1041,7 +1397,7 @@ export default function App() {
               aria-label="Open navigation menu"
             >
               <MenuIcon />
-              <span className="menu-btn-label">Menu</span>
+              <span>Menu</span>
             </button>
           </div>
         </div>
@@ -1049,7 +1405,7 @@ export default function App() {
 
       <main id="main">
         {/* ===================================================================
-            SECTION 1: HERO (#home) — Interactive 2D Shader + Centered Name ONLY
+            SECTION 1: HERO (#home): Interactive WebGL2 Ocean Surface
            =================================================================== */}
         <section id="home" className="hero">
           <canvas
@@ -1064,10 +1420,16 @@ export default function App() {
               as="h1"
               lines={['Fasya.T.N']}
               className="hero-center-name"
-              delay={200}
-              stagger={120}
+              delay={120}
+              stagger={40}
               gate={ready}
             />
+            <RevealBlock y={10} delay={200} gate={ready}>
+              <p className="hero-lead">
+                Software Engineer building backend systems, full-stack web
+                applications, and local or cloud AI infrastructure.
+              </p>
+            </RevealBlock>
           </div>
 
           <div className="shell hero-status-bar">
@@ -1080,10 +1442,12 @@ export default function App() {
               className="hero-scroll-btn"
               onClick={() => scrollToSection('about')}
             >
-              <span>Scroll to explore</span>
+              <span>Dive into work</span>
               <ArrowDownIcon />
             </button>
           </div>
+
+          <OceanWaveHorizon className="hero-wave-crest" />
         </section>
 
         {/* ===================================================================
@@ -1091,20 +1455,20 @@ export default function App() {
            =================================================================== */}
         <section id="about" className="about-section">
           <div className="shell about-grid">
-            <div className="about-globe-col">
-              <span className="about-bg-globe" aria-hidden="true">
-                <GlobeIcon />
+            <div className="about-compass-col">
+              <span className="about-bg-compass" aria-hidden="true">
+                <NauticalCompassIcon />
               </span>
 
-              <div className="eyebrow" style={{ position: 'relative' }}>
-                <span className="eyebrow-dot" aria-hidden="true" />
-                <span>The Engineer</span>
+              <div className="depth-marker" style={{ position: 'relative' }}>
+                <span className="depth-marker-rule" aria-hidden="true" />
+                <span>01 · The Engineer</span>
               </div>
 
               <RevealBlock y={12}>
                 <div className="about-caption-row">
                   <span className="about-caption-icon">
-                    <GlobeIcon />
+                    <NauticalCompassIcon />
                   </span>
                   <span className="about-caption-text">
                     Engineering across backend systems, full-stack web products,
@@ -1121,7 +1485,7 @@ export default function App() {
                 className="about-heading"
               />
 
-              <RevealBlock y={12} delay={180}>
+              <RevealBlock y={12} delay={120}>
                 <div className="about-footer-row">
                   <div>
                     <div className="about-social-label">Find me online</div>
@@ -1153,22 +1517,27 @@ export default function App() {
                         aria-label="Copy email address"
                         title={`Copy ${PROFILE.email}`}
                       >
-                        {copiedEmail ? '✓' : '@'}
+                        <span
+                          className="t-icon-swap"
+                          data-state={copiedEmail ? 'b' : 'a'}
+                        >
+                          <span className="t-icon" data-icon="a">
+                            @
+                          </span>
+                          <span className="t-icon" data-icon="b">
+                            ✓
+                          </span>
+                        </span>
                       </button>
                     </div>
                   </div>
 
                   <button
                     type="button"
-                    className="pill-btn is-outline has-arrow"
+                    className="action-btn is-outline"
                     onClick={() => scrollToSection('credentials')}
                   >
-                    <span>View Certificates</span>
-                    <span className="pill-arrow-badge">
-                      <span className="pill-arrow-icon dir-right">
-                        <ArrowRightIcon />
-                      </span>
-                    </span>
+                    View Certificates
                   </button>
                 </div>
               </RevealBlock>
@@ -1177,20 +1546,21 @@ export default function App() {
         </section>
 
         {/* ===================================================================
-            SECTION 3: PRINCIPLE BAND (Lumora CreateBand)
+            SECTION 3: PRINCIPLE BAND (Ocean Depth Strata)
            =================================================================== */}
         <section className="principle-section" aria-label="Engineering ethos">
           <ul className="shell principle-list">
             {[
-              { label: 'Systems', variant: 'is-light', arrow: false },
-              { label: 'Built', variant: 'is-accent', arrow: false },
-              { label: 'To', variant: 'is-dark', arrow: true },
-              { label: 'Endure', variant: 'is-ghost', arrow: false },
+              { label: 'Systems', sub: 'Surface clarity', variant: 'is-shallows' },
+              { label: 'Built', sub: 'Reef structure', variant: 'is-reef' },
+              { label: 'To', sub: 'Pelagic depth', variant: 'is-trench' },
+              { label: 'Endure', sub: 'Steady beacon', variant: 'is-coral' },
             ].map((tile, idx) => (
-              <li key={tile.label} className="principle-item">
-                <RevealBlock y={28} delay={idx * 110}>
+              <li key={tile.label}>
+                <RevealBlock y={12} delay={idx * 40}>
                   <div className={`principle-tile ${tile.variant}`}>
-                    {tile.arrow ? <ArrowRightIcon /> : tile.label}
+                    <span>{tile.label}</span>
+                    <span className="principle-sub">{tile.sub}</span>
                   </div>
                 </RevealBlock>
               </li>
@@ -1204,25 +1574,31 @@ export default function App() {
         <section id="works" className="works-section">
           <div className="shell">
             <div className="section-center-head">
-              <RevealBlock y={12}>
-                <div className="eyebrow is-bordered">
-                  <span className="eyebrow-dot" aria-hidden="true" />
-                  <span>Portfolio</span>
+              <div>
+                <div className="depth-marker">
+                  <span className="depth-marker-rule" aria-hidden="true" />
+                  <span>02 · Portfolio</span>
                 </div>
-              </RevealBlock>
+                <div style={{ marginTop: '0.65rem' }}>
+                  <LineReveal
+                    as="h2"
+                    lines={['Selected Work']}
+                    className="section-heading"
+                    delay={40}
+                  />
+                </div>
+              </div>
 
-              <LineReveal
-                as="h2"
-                lines={['Selected Work']}
-                className="section-heading"
-                delay={100}
-              />
+              <p className="works-lead">
+                Production infrastructure, backend engines, and web systems.
+                Select any project to review architecture and outcomes.
+              </p>
             </div>
 
             <ul className="works-grid">
               {PORTFOLIO_PROJECTS.map((project, idx) => (
                 <li key={project.id}>
-                  <RevealBlock y={40} delay={idx * 90}>
+                  <RevealBlock y={14} delay={Math.min(idx * 40, 160)}>
                     <button
                       type="button"
                       className="work-card"
@@ -1266,165 +1642,145 @@ export default function App() {
         </section>
 
         {/* ===================================================================
-            SECTION 5: CERTIFICATES & ACHIEVEMENTS (#credentials) — Zero 3D
+            SECTION 5: CERTIFICATES & ACHIEVEMENTS (#credentials)
            =================================================================== */}
         <section id="credentials" className="credentials-section">
           <div className="shell">
             <div className="section-split-head">
               <div>
-                <div className="eyebrow">
-                  <span className="eyebrow-dot" aria-hidden="true" />
-                  <span>Credentials</span>
+                <div className="depth-marker">
+                  <span className="depth-marker-rule" aria-hidden="true" />
+                  <span>03 · Credentials</span>
                 </div>
-                <div style={{ marginTop: '0.75rem' }}>
+                <div style={{ marginTop: '0.65rem' }}>
                   <LineReveal
                     as="h2"
                     lines={['Badges & Certificates']}
                     className="section-heading"
-                    delay={80}
+                    delay={40}
                   />
                 </div>
                 <p className="section-subcopy">
                   Five verified credentials spanning AWS Generative AI, Cisco
-                  Networking systems, and national esports championship execution.
-                  Select any card to inspect the original document.
+                  Networking systems, and national esports championship
+                  execution. Select any card to inspect the original document.
                 </p>
               </div>
 
-              <div
-                className="filter-tabs"
-                role="tablist"
-                aria-label="Filter certificates by category"
-              >
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={credCategory === 'tech'}
-                  className={`filter-tab-btn${
-                    credCategory === 'tech' ? ' is-active' : ''
-                  }`}
-                  onClick={() => setCredCategory('tech')}
-                >
-                  Technical (AWS & Cisco)
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={credCategory === 'esports'}
-                  className={`filter-tab-btn${
-                    credCategory === 'esports' ? ' is-active' : ''
-                  }`}
-                  onClick={() => setCredCategory('esports')}
-                >
-                  Competitive Esports
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={credCategory === 'all'}
-                  className={`filter-tab-btn${
-                    credCategory === 'all' ? ' is-active' : ''
-                  }`}
-                  onClick={() => setCredCategory('all')}
-                >
-                  All ({CREDENTIAL_ITEMS.length})
-                </button>
-              </div>
+              <SlidingTabs
+                items={CRED_TABS}
+                value={credCategory}
+                onChange={setCredCategory}
+                ariaLabel="Filter certificates by category"
+              />
             </div>
 
-            <div className="credentials-grid">
-              {filteredCredentials.map((cred, idx) => (
-                <RevealBlock key={cred.id} y={28} delay={idx * 75}>
-                  <article className="cred-card">
-                    <div>
-                      <button
-                        type="button"
-                        className="cred-preview-box"
-                        onClick={() => setActiveCredModal(cred)}
-                        aria-label={`Open document preview for ${cred.title}`}
-                      >
-                        {cred.thumbImage ? (
-                          <img
-                            src={cred.thumbImage}
-                            alt={cred.title}
-                            className="cred-preview-img"
-                            referrerPolicy="no-referrer"
-                          />
-                        ) : (
-                          <div className="cred-pdf-sheet">
-                            <span className="cred-pdf-code tabular-nums">
-                              {cred.pdfCode || 'PDF DOCUMENT'}
-                            </span>
-                            <span className="cred-pdf-title">{cred.title}</span>
-                            <span className="cred-pdf-hint">
-                              Click to view verified PDF certificate
-                            </span>
-                          </div>
-                        )}
-                      </button>
+            {filteredCredentials.length === 0 ? (
+              <div className="cred-empty-state" role="status">
+                <p>No credentials match this filter right now.</p>
+                <button
+                  type="button"
+                  className="action-btn is-outline"
+                  onClick={() => setCredCategory('all')}
+                >
+                  Show all credentials
+                </button>
+              </div>
+            ) : (
+              <div className="credentials-grid">
+                {filteredCredentials.map((cred, idx) => (
+                  <RevealBlock
+                    key={cred.id}
+                    y={12}
+                    delay={Math.min(idx * 40, 160)}
+                  >
+                    <article className="cred-card">
+                      <div>
+                        <button
+                          type="button"
+                          className="cred-preview-box"
+                          onClick={() => setActiveCredModal(cred)}
+                          aria-label={`Open document preview for ${cred.title}`}
+                        >
+                          {cred.thumbImage ? (
+                            <img
+                              src={cred.thumbImage}
+                              alt={cred.title}
+                              className="cred-preview-img"
+                              referrerPolicy="no-referrer"
+                            />
+                          ) : (
+                            <div className="cred-pdf-sheet">
+                              <span className="cred-pdf-code tabular-nums">
+                                {cred.pdfCode || 'PDF DOCUMENT'}
+                              </span>
+                              <span className="cred-pdf-title">
+                                {cred.title}
+                              </span>
+                              <span className="cred-pdf-hint">
+                                Open verified PDF certificate
+                              </span>
+                            </div>
+                          )}
+                        </button>
 
-                      <div
-                        className="cred-meta-line"
-                        style={{ marginTop: '1.15rem' }}
-                      >
-                        <span className="tabular-nums">{cred.index}</span>
-                        <span aria-hidden="true">·</span>
-                        <span>{cred.categoryLabel}</span>
-                        <span aria-hidden="true">·</span>
-                        <span>{cred.date}</span>
+                        <div
+                          className="cred-meta-line"
+                          style={{ marginTop: '1.15rem' }}
+                        >
+                          <span className="tabular-nums">{cred.index}</span>
+                          <span aria-hidden="true">·</span>
+                          <span>{cred.categoryLabel}</span>
+                          <span aria-hidden="true">·</span>
+                          <span>{cred.date}</span>
+                        </div>
+
+                        <h3 className="cred-title">{cred.title}</h3>
+                        <p className="cred-issuer">{cred.issuer}</p>
                       </div>
 
-                      <h3 className="cred-title">{cred.title}</h3>
-                      <p className="cred-issuer">{cred.issuer}</p>
-                    </div>
+                      <p className="cred-meaning">“{cred.meaningQuote}”</p>
 
-                    <p className="cred-meaning">“{cred.meaningQuote}”</p>
-
-                    <div className="cred-actions">
-                      <button
-                        type="button"
-                        className="pill-btn is-dark has-arrow"
-                        onClick={() => setActiveCredModal(cred)}
-                      >
-                        <span>
+                      <div className="cred-actions">
+                        <button
+                          type="button"
+                          className="action-btn is-primary"
+                          onClick={() => setActiveCredModal(cred)}
+                        >
                           {cred.fileType === 'pdf'
                             ? 'Open PDF Lightbox'
                             : 'Inspect Certificate'}
-                        </span>
-                        <span className="pill-arrow-badge">
-                          <span className="pill-arrow-icon dir-up-right">
-                            <ArrowUpRightIcon />
-                          </span>
-                        </span>
-                      </button>
+                        </button>
 
-                      {cred.verifyUrl && (
-                        <a
-                          href={cred.verifyUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="cred-verify-link"
-                        >
-                          Verify on Credly ↗
-                        </a>
-                      )}
-                    </div>
-                  </article>
-                </RevealBlock>
-              ))}
-            </div>
+                        {cred.verifyUrl && (
+                          <a
+                            href={cred.verifyUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="cred-verify-link"
+                          >
+                            <span>Verify on Credly</span>
+                            <ArrowUpRightIcon />
+                          </a>
+                        )}
+                      </div>
+                    </article>
+                  </RevealBlock>
+                ))}
+              </div>
+            )}
           </div>
         </section>
 
         {/* ===================================================================
-            SECTION 6: SERVICES / CAPABILITIES (#services) — Hover-Fill Rows
+            SECTION 6: SERVICES / CAPABILITIES (#services)
            =================================================================== */}
         <section id="services" className="services-section">
           <div className="shell">
-            <RevealBlock y={12}>
-              <div className="eyebrow">
-                <span className="eyebrow-dot" aria-hidden="true" />
-                <span>Capabilities</span>
+            <RevealBlock y={10}>
+              <div className="depth-marker">
+                <span className="depth-marker-rule" aria-hidden="true" />
+                <span>04 · Capabilities</span>
               </div>
             </RevealBlock>
 
@@ -1432,13 +1788,13 @@ export default function App() {
               as="h2"
               lines={['What I build best']}
               className="section-heading services-heading"
-              delay={100}
+              delay={40}
             />
 
             <ul>
               {SERVICES_LIST.map((srv, idx) => (
                 <li key={srv.index} className="service-item">
-                  <RevealBlock y={24} delay={idx * 80}>
+                  <RevealBlock y={12} delay={idx * 40}>
                     <button
                       type="button"
                       className="service-row"
@@ -1461,28 +1817,28 @@ export default function App() {
         </section>
 
         {/* ===================================================================
-            SECTION 7: STATS (#stats) — Deep Sky Ink Panel + Scroll Count-Up
+            SECTION 7: STATS (#stats): Deep Pelagic Trench Panel
            =================================================================== */}
         <section id="stats" className="stats-section">
           <div className="shell">
-            <RevealBlock y={36} scale={0.99}>
+            <RevealBlock y={14} scale={0.99}>
               <div ref={statsPanelRef} className="stats-panel">
-                <div className="eyebrow is-light">
-                  <span className="eyebrow-dot" aria-hidden="true" />
-                  <span>By the numbers</span>
+                <div className="depth-marker is-light">
+                  <span className="depth-marker-rule" aria-hidden="true" />
+                  <span>05 · Verified Record</span>
                 </div>
 
                 <LineReveal
                   as="h2"
                   lines={['Proof in the work, not the words.']}
                   className="stats-heading"
-                  delay={100}
+                  delay={40}
                 />
 
                 <ul className="stats-grid">
                   {STATS_LIST.map((st, idx) => (
                     <li key={st.id}>
-                      <RevealBlock y={20} delay={idx * 90}>
+                      <RevealBlock y={12} delay={idx * 40}>
                         <div className="stat-value tabular-nums">
                           {statCounts[st.id] ?? st.target}
                           {st.suffix}
@@ -1499,29 +1855,28 @@ export default function App() {
       </main>
 
       {/* =====================================================================
-          FOOTER
+          FOOTER: Hadal Ocean Floor with Wave Crest
          ===================================================================== */}
+      <div className="footer-wave-wrap" aria-hidden="true">
+        <OceanWaveHorizon className="footer-wave-crest" />
+      </div>
+
       <footer className="site-footer">
         <div className="shell footer-inner">
           <div className="footer-cta-row">
             <LineReveal
               as="h2"
-              lines={['Have a project in mind?', "Let's get to work."]}
+              lines={['Have a project in mind?', "Let's build it right."]}
               className="footer-cta-title"
-              stagger={100}
+              stagger={40}
             />
 
             <button
               type="button"
-              className="pill-btn is-light has-arrow"
+              className="action-btn is-on-deep"
               onClick={() => handleOpenContact()}
             >
-              <span>Let's Talk</span>
-              <span className="pill-arrow-badge">
-                <span className="pill-arrow-icon dir-up-right">
-                  <ArrowUpRightIcon />
-                </span>
-              </span>
+              Start a conversation
             </button>
           </div>
 
@@ -1529,7 +1884,7 @@ export default function App() {
             <div>
               <div className="footer-brand">
                 <span className="footer-brand-mark">
-                  <LogoMark />
+                  <OceanWaveMark />
                 </span>
                 <span>{PROFILE.name}</span>
               </div>
@@ -1540,7 +1895,7 @@ export default function App() {
             </div>
 
             <div>
-              <h3 className="footer-col-title">Navigation</h3>
+              <h3 className="footer-col-title">Sections</h3>
               <ul className="footer-link-list">
                 <li>
                   <button
@@ -1578,28 +1933,20 @@ export default function App() {
                     Certificates
                   </button>
                 </li>
+                <li>
+                  <button
+                    type="button"
+                    className="animated-link"
+                    onClick={() => scrollToSection('services')}
+                  >
+                    Capabilities
+                  </button>
+                </li>
               </ul>
             </div>
 
             <div>
-              <h3 className="footer-col-title">Capabilities</h3>
-              <ul className="footer-link-list">
-                {SERVICES_LIST.map((srv) => (
-                  <li key={srv.index}>
-                    <button
-                      type="button"
-                      className="animated-link"
-                      onClick={() => handleOpenContact(srv.scope)}
-                    >
-                      {srv.scope}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </div>
-
-            <div>
-              <h3 className="footer-col-title">Connect</h3>
+              <h3 className="footer-col-title">Direct Channels</h3>
               <ul className="footer-link-list">
                 <li>
                   <a
@@ -1679,7 +2026,7 @@ export default function App() {
           <div className="shell nav-overlay-top">
             <div className="footer-brand">
               <span className="footer-brand-mark">
-                <LogoMark />
+                <OceanWaveMark />
               </span>
               <span>{PROFILE.name}</span>
             </div>
@@ -1703,7 +2050,7 @@ export default function App() {
                     className="nav-overlay-item"
                     style={
                       {
-                        '--nav-delay': `${idx * 45 + 70}ms`,
+                        '--nav-delay': `${idx * 40 + 40}ms`,
                       } as CSSProperties
                     }
                     onClick={() => {
@@ -1727,7 +2074,8 @@ export default function App() {
 
           <div className="shell nav-overlay-bottom">
             <span>
-              Local time · <strong className="tabular-nums">{clock.time}</strong>
+              Local time · <strong className="tabular-nums">{clock.time}</strong>{' '}
+              · {isDark ? 'Deep Pelagic' : 'Sunlit Shallows'}
             </span>
             <button
               type="button"
@@ -1737,29 +2085,44 @@ export default function App() {
                 handleOpenContact();
               }}
             >
-              Start a conversation →
+              Open inquiry form
             </button>
           </div>
         </div>
       )}
 
       {/* =====================================================================
-          CONTACT / REQUEST MODAL
+          CONTACT / REQUEST MODAL (transitions-dev .t-modal + .t-success-check)
          ===================================================================== */}
-      {contactOpen && (
+      {contactModal.rendered && (
         <div
-          className="modal-backdrop"
+          className={`modal-backdrop${
+            contactModal.phase === 'open'
+              ? ' is-open'
+              : contactModal.phase === 'closing'
+              ? ' is-closing'
+              : ''
+          }`}
           role="dialog"
           aria-modal="true"
           aria-label="Contact Fasya Tri Nugroho"
           onClick={handleCloseContact}
         >
-          <div className="modal-panel" onClick={(e) => e.stopPropagation()}>
+          <div
+            className={`modal-panel t-modal${
+              contactModal.phase === 'open'
+                ? ' is-open'
+                : contactModal.phase === 'closing'
+                ? ' is-closing'
+                : ''
+            }`}
+            onClick={(e) => e.stopPropagation()}
+          >
             <button
               type="button"
               className="modal-close-btn"
               onClick={handleCloseContact}
-              aria-label="Close modal"
+              aria-label="Close contact modal"
             >
               <CloseIcon />
             </button>
@@ -1767,41 +2130,30 @@ export default function App() {
             {!submitted ? (
               <>
                 <div className="modal-heading-block">
-                  <div className="eyebrow">
-                    <span className="eyebrow-dot" aria-hidden="true" />
+                  <div className="depth-marker">
+                    <span className="depth-marker-rule" aria-hidden="true" />
                     <span>Start a conversation</span>
                   </div>
                   <h2 className="modal-title">Tell me what you're building.</h2>
                 </div>
 
-                <form className="modal-form" onSubmit={handleContactSubmit}>
+                <form
+                  className="modal-form"
+                  onSubmit={handleContactSubmit}
+                  noValidate
+                >
                   <div>
                     <span className="field-caption">Topic</span>
-                    <div
-                      className="filter-tabs"
-                      style={{ marginTop: '0.4rem', width: '100%' }}
-                      role="group"
-                      aria-label="Inquiry scope"
-                    >
-                      {(
-                        [
-                          'Full-Time Role',
-                          'Backend Systems',
-                          'Full-Stack Web',
-                          'Cloud & AI',
-                        ] as InquiryScope[]
-                      ).map((opt) => (
-                        <button
-                          key={opt}
-                          type="button"
-                          className={`filter-tab-btn${
-                            scope === opt ? ' is-active' : ''
-                          }`}
-                          onClick={() => setScope(opt)}
-                        >
-                          {opt}
-                        </button>
-                      ))}
+                    <div style={{ marginTop: '0.45rem' }}>
+                      <SlidingTabs
+                        items={SCOPE_OPTIONS.map((opt) => ({
+                          id: opt,
+                          label: opt,
+                        }))}
+                        value={scope}
+                        onChange={setScope}
+                        ariaLabel="Inquiry scope"
+                      />
                     </div>
                   </div>
 
@@ -1810,11 +2162,22 @@ export default function App() {
                     <input
                       type="text"
                       required
+                      aria-invalid={Boolean(formErrors.name)}
                       className="field-input"
-                      placeholder="Your name"
+                      placeholder="Your Name"
                       value={senderName}
-                      onChange={(e) => setSenderName(e.target.value)}
+                      onChange={(e) => {
+                        setSenderName(e.target.value);
+                        if (formErrors.name) {
+                          setFormErrors((prev) => ({ ...prev, name: undefined }));
+                        }
+                      }}
                     />
+                    {formErrors.name && (
+                      <span className="field-error" role="alert">
+                        {formErrors.name}
+                      </span>
+                    )}
                   </label>
 
                   <label className="field-label">
@@ -1822,31 +2185,60 @@ export default function App() {
                     <input
                       type="email"
                       required
+                      aria-invalid={Boolean(formErrors.email)}
                       className="field-input"
-                      placeholder="you@company.com"
+                      placeholder="email@example.com"
                       value={senderEmail}
-                      onChange={(e) => setSenderEmail(e.target.value)}
+                      onChange={(e) => {
+                        setSenderEmail(e.target.value);
+                        if (formErrors.email) {
+                          setFormErrors((prev) => ({
+                            ...prev,
+                            email: undefined,
+                          }));
+                        }
+                      }}
                     />
+                    {formErrors.email && (
+                      <span className="field-error" role="alert">
+                        {formErrors.email}
+                      </span>
+                    )}
                   </label>
 
                   <label className="field-label">
-                    <span className="field-caption">Project or Role Details</span>
+                    <span className="field-caption">
+                      Project or Role Details
+                    </span>
                     <textarea
                       rows={4}
                       required
+                      aria-invalid={Boolean(formErrors.message)}
                       className="field-textarea"
                       placeholder="Share context about your team, system goals, or timeline."
                       value={senderMsg}
-                      onChange={(e) => setSenderMsg(e.target.value)}
+                      onChange={(e) => {
+                        setSenderMsg(e.target.value);
+                        if (formErrors.message) {
+                          setFormErrors((prev) => ({
+                            ...prev,
+                            message: undefined,
+                          }));
+                        }
+                      }}
                     />
+                    {formErrors.message && (
+                      <span className="field-error" role="alert">
+                        {formErrors.message}
+                      </span>
+                    )}
                   </label>
 
                   <div className="modal-form-footer">
                     <button
                       type="button"
-                      className="modal-note"
+                      className="modal-copy-btn"
                       onClick={handleCopyEmail}
-                      style={{ textDecoration: 'underline' }}
                     >
                       {copiedEmail
                         ? `Copied ${PROFILE.email}`
@@ -1855,15 +2247,10 @@ export default function App() {
 
                     <button
                       type="submit"
-                      className="pill-btn is-dark has-arrow"
+                      className="action-btn is-primary"
                       disabled={submitting}
                     >
-                      <span>{submitting ? 'Sending…' : 'Send request'}</span>
-                      <span className="pill-arrow-badge">
-                        <span className="pill-arrow-icon dir-up-right">
-                          <ArrowUpRightIcon />
-                        </span>
-                      </span>
+                      {submitting ? 'Preparing message...' : 'Prepare inquiry'}
                     </button>
                   </div>
                 </form>
@@ -1871,20 +2258,23 @@ export default function App() {
             ) : (
               <div className="modal-success">
                 <div className="modal-success-badge">
-                  <LogoMark />
+                  <CalibratedSuccessCheck />
                 </div>
                 <h2 className="modal-title">Message prepared</h2>
                 <p className="modal-note" style={{ maxWidth: '34ch' }}>
-                  Thanks for reaching out. You can also send this directly via
-                  your email client to {PROFILE.email}.
+                  Your draft is ready. Open it directly in your email client to
+                  send to {PROFILE.email}.
                 </p>
                 <div className="lightbox-actions">
-                  <a href={buildMailtoHref()} className="pill-btn is-accent">
-                    Open in Email App ↗
+                  <a href={buildMailtoHref()} className="action-btn is-coral">
+                    <span>Open in Email App</span>
+                    <span className="action-btn-icon dir-up-right">
+                      <ArrowUpRightIcon />
+                    </span>
                   </a>
                   <button
                     type="button"
-                    className="pill-btn is-dark"
+                    className="action-btn is-outline"
                     onClick={handleCloseContact}
                   >
                     Close
@@ -1897,18 +2287,30 @@ export default function App() {
       )}
 
       {/* =====================================================================
-          PROJECT DETAIL MODAL
+          PROJECT DETAIL MODAL (transitions-dev .t-modal)
          ===================================================================== */}
-      {activeProject && (
+      {projectModal.rendered && lastProject && (
         <div
-          className="modal-backdrop"
+          className={`modal-backdrop${
+            projectModal.phase === 'open'
+              ? ' is-open'
+              : projectModal.phase === 'closing'
+              ? ' is-closing'
+              : ''
+          }`}
           role="dialog"
           aria-modal="true"
-          aria-label={activeProject.title}
+          aria-label={lastProject.title}
           onClick={() => setActiveProject(null)}
         >
           <div
-            className="modal-panel is-wide"
+            className={`modal-panel is-wide t-modal${
+              projectModal.phase === 'open'
+                ? ' is-open'
+                : projectModal.phase === 'closing'
+                ? ' is-closing'
+                : ''
+            }`}
             onClick={(e) => e.stopPropagation()}
           >
             <button
@@ -1921,53 +2323,51 @@ export default function App() {
             </button>
 
             <div className="modal-heading-block">
-              <div className="eyebrow">
-                <span className="eyebrow-dot" aria-hidden="true" />
+              <div className="depth-marker">
+                <span className="depth-marker-rule" aria-hidden="true" />
                 <span>
-                  {activeProject.index} · {activeProject.category} ·{' '}
-                  {activeProject.year}
+                  {lastProject.index} · {lastProject.category} ·{' '}
+                  {lastProject.year}
                 </span>
               </div>
-              <h2 className="modal-title">{activeProject.title}</h2>
+              <h2 className="modal-title">{lastProject.title}</h2>
             </div>
 
             <div className="lightbox-viewer">
               <img
-                src={activeProject.image}
-                alt={activeProject.title}
+                src={lastProject.image}
+                alt={lastProject.title}
                 className="lightbox-img"
-                style={{ padding: 0, objectFit: 'cover', maxHeight: '42vh' }}
+                style={{ padding: 0, objectFit: 'cover', maxHeight: '42dvh' }}
                 referrerPolicy="no-referrer"
               />
             </div>
 
             <div className="lightbox-details">
               <p className="cred-meaning">
-                <strong>Summary:</strong> {activeProject.summary}
+                <strong>Summary:</strong> {lastProject.summary}
               </p>
               <p className="cred-meaning">
-                <strong>Architecture:</strong> {activeProject.architectureNote}
+                <strong>Architecture:</strong> {lastProject.architectureNote}
               </p>
               <p className="cred-meaning">
-                <strong>Outcome:</strong> {activeProject.outcome}
+                <strong>Outcome:</strong> {lastProject.outcome}
               </p>
               <div className="lightbox-actions">
                 <a
-                  href={activeProject.repoUrl}
+                  href={lastProject.repoUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="pill-btn is-dark has-arrow"
+                  className="action-btn is-primary"
                 >
                   <span>Browse GitHub ({PROFILE.alias})</span>
-                  <span className="pill-arrow-badge">
-                    <span className="pill-arrow-icon dir-up-right">
-                      <ArrowUpRightIcon />
-                    </span>
+                  <span className="action-btn-icon dir-up-right">
+                    <ArrowUpRightIcon />
                   </span>
                 </a>
                 <button
                   type="button"
-                  className="pill-btn is-outline"
+                  className="action-btn is-outline"
                   onClick={() => {
                     setActiveProject(null);
                     handleOpenContact();
@@ -1982,18 +2382,30 @@ export default function App() {
       )}
 
       {/* =====================================================================
-          CERTIFICATE & BADGE LIGHTBOX MODAL (PDF & PNG Preview)
+          CERTIFICATE & BADGE LIGHTBOX MODAL (transitions-dev .t-modal)
          ===================================================================== */}
-      {activeCredModal && (
+      {credModal.rendered && lastCredModal && (
         <div
-          className="modal-backdrop"
+          className={`modal-backdrop${
+            credModal.phase === 'open'
+              ? ' is-open'
+              : credModal.phase === 'closing'
+              ? ' is-closing'
+              : ''
+          }`}
           role="dialog"
           aria-modal="true"
-          aria-label={activeCredModal.title}
+          aria-label={lastCredModal.title}
           onClick={() => setActiveCredModal(null)}
         >
           <div
-            className="modal-panel is-wide"
+            className={`modal-panel is-wide t-modal${
+              credModal.phase === 'open'
+                ? ' is-open'
+                : credModal.phase === 'closing'
+                ? ' is-closing'
+                : ''
+            }`}
             onClick={(e) => e.stopPropagation()}
           >
             <button
@@ -2006,72 +2418,84 @@ export default function App() {
             </button>
 
             <div className="modal-heading-block">
-              <div className="eyebrow">
-                <span className="eyebrow-dot" aria-hidden="true" />
+              <div className="depth-marker">
+                <span className="depth-marker-rule" aria-hidden="true" />
                 <span>
-                  {activeCredModal.categoryLabel} · {activeCredModal.date}
+                  {lastCredModal.categoryLabel} · {lastCredModal.date}
                 </span>
               </div>
-              <h2 className="modal-title">{activeCredModal.title}</h2>
-              <p className="cred-issuer">{activeCredModal.issuer}</p>
+              <h2 className="modal-title">{lastCredModal.title}</h2>
+              <p className="cred-issuer">{lastCredModal.issuer}</p>
             </div>
 
             <div className="lightbox-viewer">
-              {activeCredModal.fileType === 'image' ? (
+              {lastCredModal.fileType === 'image' ? (
                 <img
-                  src={activeCredModal.fileUrl}
-                  alt={activeCredModal.title}
+                  src={lastCredModal.fileUrl}
+                  alt={lastCredModal.title}
                   className="lightbox-img"
                   referrerPolicy="no-referrer"
                 />
               ) : (
-                <iframe
-                  src={activeCredModal.fileUrl}
-                  title={activeCredModal.title}
-                  className="lightbox-pdf"
-                />
+                <>
+                  {!pdfLoaded && (
+                    <div className="lightbox-pdf-loading" role="status">
+                      Loading verified PDF preview... If your browser blocks
+                      inline PDFs, use Download Original below.
+                    </div>
+                  )}
+                  <iframe
+                    src={lastCredModal.fileUrl}
+                    title={lastCredModal.title}
+                    className="lightbox-pdf"
+                    onLoad={() => setPdfLoaded(true)}
+                  />
+                </>
               )}
             </div>
 
             <div className="lightbox-details">
-              <p className="cred-meaning">“{activeCredModal.meaningQuote}”</p>
+              <p className="cred-meaning">“{lastCredModal.meaningQuote}”</p>
               <div className="cred-meta-line">
                 <span>Focus:</span>
-                <span>{activeCredModal.skillsSummary}</span>
+                <span>{lastCredModal.skillsSummary}</span>
               </div>
 
               <div className="lightbox-actions">
                 <a
-                  href={activeCredModal.fileUrl}
+                  href={lastCredModal.fileUrl}
                   download
-                  className="pill-btn is-dark"
+                  className="action-btn is-primary"
                 >
-                  Download Original ({activeCredModal.fileType.toUpperCase()})
+                  Download Original ({lastCredModal.fileType.toUpperCase()})
                 </a>
 
-                {activeCredModal.verifyUrl && (
+                {lastCredModal.verifyUrl && (
                   <a
-                    href={activeCredModal.verifyUrl}
+                    href={lastCredModal.verifyUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="pill-btn is-accent"
+                    className="action-btn is-ocean"
                   >
-                    Verify on Credly ↗
+                    <span>Verify on Credly</span>
+                    <span className="action-btn-icon dir-up-right">
+                      <ArrowUpRightIcon />
+                    </span>
                   </a>
                 )}
 
-                {activeCredModal.pairedCredentialId && (
+                {lastCredModal.pairedCredentialId && (
                   <button
                     type="button"
-                    className="pill-btn is-outline"
+                    className="action-btn is-outline"
                     onClick={() => {
                       const paired = CREDENTIAL_ITEMS.find(
-                        (c) => c.id === activeCredModal.pairedCredentialId
+                        (c) => c.id === lastCredModal.pairedCredentialId
                       );
                       if (paired) setActiveCredModal(paired);
                     }}
                   >
-                    {activeCredModal.pairedLabel}
+                    {lastCredModal.pairedLabel}
                   </button>
                 )}
               </div>
@@ -2079,6 +2503,18 @@ export default function App() {
           </div>
         </div>
       )}
+
+      {/* =====================================================================
+          FLOATING OCEAN TOAST (transitions-dev .t-toast)
+         ===================================================================== */}
+      <div
+        className={`ocean-toast t-toast${toastOpen ? ' is-open' : ''}`}
+        role="status"
+        aria-live="polite"
+      >
+        <span className="ocean-toast-accent" aria-hidden="true" />
+        <span>{toastMsg}</span>
+      </div>
     </>
   );
 }

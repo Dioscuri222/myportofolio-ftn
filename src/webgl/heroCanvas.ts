@@ -1,12 +1,28 @@
-// Procedural WebGL2 2D Sky Blue & Cloud White Cursor-Glow & Contour Field
-export function initHeroCanvas(canvas: HTMLCanvasElement | null): () => void {
-  if (!canvas) return () => {};
+// Procedural WebGL2 2D Ocean Surface, Caustics & Bathymetric Contour Field
+// Supports real-time theme crossfade between Sunlit Shallows (light) & Deep Pelagic (dark).
+export type OceanTheme = 'light' | 'dark';
+
+export interface HeroCanvasController {
+  setTheme: (theme: OceanTheme) => void;
+  destroy: () => void;
+}
+
+export function initHeroCanvas(
+  canvas: HTMLCanvasElement | null,
+  initialTheme: OceanTheme = 'light'
+): HeroCanvasController {
+  const noop: HeroCanvasController = {
+    setTheme: () => {},
+    destroy: () => {},
+  };
+  if (!canvas) return noop;
+
   const gl = canvas.getContext('webgl2', {
     alpha: false,
     antialias: true,
     powerPreference: 'low-power',
   });
-  if (!gl) return () => {};
+  if (!gl) return noop;
 
   const vsSource = `#version 300 es
   in vec2 a_pos;
@@ -25,6 +41,7 @@ export function initHeroCanvas(canvas: HTMLCanvasElement | null): () => void {
   uniform vec2 u_mouse;
   uniform vec2 u_vel;
   uniform vec2 u_res;
+  uniform float u_dark;
 
   float hash(vec2 p) {
     return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
@@ -41,47 +58,80 @@ export function initHeroCanvas(canvas: HTMLCanvasElement | null): () => void {
     return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
   }
 
+  // Layered wave interference for organic ocean swells and refracted caustics
+  float oceanHeight(vec2 p, float t) {
+    float w1 = sin(p.x * 2.4 + p.y * 1.1 + t * 0.42) * 0.35;
+    float w2 = cos(p.x * 1.6 - p.y * 2.7 - t * 0.31) * 0.30;
+    float w3 = sin((p.x + p.y) * 3.8 - t * 0.55) * 0.16;
+    float n  = noise(p * 2.2 + vec2(t * 0.08, -t * 0.06)) * 0.65;
+    return w1 + w2 + w3 + n;
+  }
+
+  float causticPattern(vec2 p, float t) {
+    vec2 q = p * 2.6;
+    float a = sin(q.x + sin(q.y * 1.15 + t * 0.38)) * cos(q.y + cos(q.x * 1.1 - t * 0.32));
+    float b = sin(q.x * 1.45 - q.y * 0.9 + t * 0.27) * cos(q.x * 0.85 + q.y * 1.35 - t * 0.41);
+    float c = abs(a + b * 0.65);
+    return pow(clamp(1.0 - c * 0.85, 0.0, 1.0), 3.4);
+  }
+
   void main() {
     vec2 uv = v_uv;
     float aspect = u_res.x / max(u_res.y, 1.0);
     vec2 p = (uv - 0.5) * vec2(aspect, 1.0);
     vec2 mPos = (u_mouse - 0.5) * vec2(aspect, 1.0);
 
-    // Subtle pointer attraction warps the 2D topographic field locally
+    // Pointer-driven water wake & concentric swell ripple
     float dist = length(p - mPos);
-    float warp = exp(-dist * dist * 3.0) * 0.22;
-    vec2 warpedP = p + normalize(p - mPos + 0.0001) * warp;
+    float speedBoost = clamp(length(u_vel) * 16.0, 0.0, 0.35);
+    float ripple = sin(dist * 18.0 - u_time * 3.2) * exp(-dist * 3.8) * (0.045 + speedBoost * 0.08);
+    vec2 flowP = p + normalize(p - mPos + 0.0001) * (ripple + exp(-dist * dist * 3.2) * 0.12);
 
-    float n1 = noise(warpedP * 2.3 + vec2(u_time * 0.045, -u_time * 0.03));
-    float n2 = noise(warpedP * 4.8 - vec2(u_time * 0.035, u_time * 0.025));
-    float elev = n1 * 0.65 + n2 * 0.35;
+    float h1 = oceanHeight(flowP, u_time);
+    float h2 = noise(flowP * 4.4 - vec2(u_time * 0.05, u_time * 0.04));
+    float depthField = h1 * 0.55 + h2 * 0.45;
 
-    float contour = abs(fract(elev * 8.5) - 0.5);
-    float line = smoothstep(0.468, 0.494, contour);
+    // Bathymetric nautical contour rings
+    float contour = abs(fract(depthField * 4.5) - 0.5);
+    float bathyLine = smoothstep(0.468, 0.494, contour);
 
-    // Dual-layer Sky Blue cursor spotlight
-    float outerGlow = exp(-dist * dist * 1.75);
-    float coreGlow = exp(-dist * dist * 7.5);
-    float speedBoost = clamp(length(u_vel) * 14.0, 0.0, 0.25);
+    // Refracted sunlight caustics
+    float caustics = causticPattern(flowP, u_time);
 
-    // Cloud White canvas (#f7fbff) + Soft Mist (#e5f2fe) + Sky Blue (#38bdf8 / #0284c7)
-    vec3 cloudBase = vec3(0.969, 0.984, 1.000);
-    vec3 skyMist = vec3(0.878, 0.949, 0.996);
-    vec3 skyBright = vec3(0.220, 0.741, 0.973);
-    vec3 skyDeep = vec3(0.008, 0.518, 0.780);
+    // Soft downward sun-shaft gradient from the water surface
+    float rays = pow(max(0.0, sin(flowP.x * 3.4 + flowP.y * 1.35 + u_time * 0.16) * 0.5 + 0.5), 3.0);
+    float surfaceRay = rays * smoothstep(0.12, 0.96, uv.y);
 
-    // Gentle atmospheric top-to-bottom sky gradient
-    vec3 col = mix(skyMist, cloudBase, smoothstep(0.15, 0.95, uv.y));
+    // Cursor wake illumination
+    float wakeOuter = exp(-dist * dist * 2.1);
+    float wakeCore  = exp(-dist * dist * 7.0);
 
-    // Ambient cursor glow in Sky Blue
-    col = mix(col, skyBright, outerGlow * (0.20 + speedBoost * 0.4));
-    col = mix(col, mix(skyBright, skyDeep, 0.35), coreGlow * 0.18);
+    // ── LIGHT PALETTE: Sunlit Shallows (keeps center bright for >= 10:1 dark ink) ──
+    vec3 lightSurface = vec3(0.953, 0.973, 0.976); // #F3F8F9 seafoam mist
+    vec3 lightLagoon  = vec3(0.835, 0.918, 0.937); // #D5EAEF shallow lagoon
+    vec3 lightReef    = vec3(0.569, 0.808, 0.859); // #91CEDB sunlit reef aqua
+    vec3 lightLineCol = vec3(0.043, 0.431, 0.518); // #0B6E84 reef teal contour
 
-    // Crisp topographic contour lines intensified near the cursor
-    float lineAlpha = (0.045 + outerGlow * 0.14) * line;
-    col = mix(col, skyDeep, lineAlpha);
+    vec3 lightCol = mix(lightLagoon, lightSurface, smoothstep(0.06, 0.88, uv.y));
+    lightCol = mix(lightCol, vec3(0.985, 0.996, 1.0), caustics * 0.34);
+    lightCol = mix(lightCol, lightReef, wakeOuter * (0.20 + speedBoost * 0.28));
+    lightCol = mix(lightCol, lightSurface, surfaceRay * 0.18);
+    lightCol = mix(lightCol, lightLineCol, (0.045 + wakeOuter * 0.11) * bathyLine);
 
-    outColor = vec4(col, 1.0);
+    // ── DARK PALETTE: Deep Pelagic (keeps center deep for >= 11:1 seafoam text) ──
+    vec3 darkAbyss    = vec3(0.016, 0.082, 0.122); // #04151F abyssal pelagic
+    vec3 darkPelagic  = vec3(0.039, 0.153, 0.220); // #0A2738 mesopelagic blue-teal
+    vec3 darkCurrent  = vec3(0.098, 0.345, 0.435); // #19586F deep reef current
+    vec3 darkBio      = vec3(0.298, 0.765, 0.851); // #4CC3D9 bioluminescent teal
+
+    vec3 darkCol = mix(darkAbyss, darkPelagic, smoothstep(0.08, 0.96, uv.y));
+    darkCol = mix(darkCol, darkCurrent, surfaceRay * 0.28 + caustics * 0.24);
+    darkCol = mix(darkCol, darkCurrent, wakeOuter * (0.26 + speedBoost * 0.32));
+    darkCol = mix(darkCol, darkBio, wakeCore * 0.12 + caustics * wakeOuter * 0.12);
+    darkCol = mix(darkCol, darkBio, (0.045 + wakeOuter * 0.13) * bathyLine);
+
+    vec3 finalCol = mix(lightCol, darkCol, u_dark);
+    outColor = vec4(finalCol, 1.0);
   }`;
 
   const compile = (type: number, src: string): WebGLShader | null => {
@@ -97,14 +147,14 @@ export function initHeroCanvas(canvas: HTMLCanvasElement | null): () => void {
   };
 
   const prog = gl.createProgram();
-  if (!prog) return () => {};
+  if (!prog) return noop;
   const vs = compile(gl.VERTEX_SHADER, vsSource);
   const fs = compile(gl.FRAGMENT_SHADER, fsSource);
   if (!vs || !fs) {
     if (vs) gl.deleteShader(vs);
     if (fs) gl.deleteShader(fs);
     gl.deleteProgram(prog);
-    return () => {};
+    return noop;
   }
   gl.attachShader(prog, vs);
   gl.attachShader(prog, fs);
@@ -113,7 +163,7 @@ export function initHeroCanvas(canvas: HTMLCanvasElement | null): () => void {
     gl.deleteShader(vs);
     gl.deleteShader(fs);
     gl.deleteProgram(prog);
-    return () => {};
+    return noop;
   }
 
   const buf = gl.createBuffer();
@@ -129,6 +179,7 @@ export function initHeroCanvas(canvas: HTMLCanvasElement | null): () => void {
   const uMouse = gl.getUniformLocation(prog, 'u_mouse');
   const uVel = gl.getUniformLocation(prog, 'u_vel');
   const uRes = gl.getUniformLocation(prog, 'u_res');
+  const uDark = gl.getUniformLocation(prog, 'u_dark');
 
   let mouseX = 0.5;
   let mouseY = 0.5;
@@ -136,7 +187,14 @@ export function initHeroCanvas(canvas: HTMLCanvasElement | null): () => void {
   let targetY = 0.5;
   let prevX = 0.5;
   let prevY = 0.5;
+  let currentDark = initialTheme === 'dark' ? 1 : 0;
+  let targetDark = currentDark;
   let rafId = 0;
+
+  const prefersReduced = window.matchMedia(
+    '(prefers-reduced-motion: reduce)'
+  ).matches;
+  const start = performance.now();
 
   const resize = () => {
     if (!canvas) return;
@@ -146,6 +204,48 @@ export function initHeroCanvas(canvas: HTMLCanvasElement | null): () => void {
     if (canvas.width !== w || canvas.height !== h) {
       canvas.width = w;
       canvas.height = h;
+    }
+  };
+
+  const drawFrame = (now: number) => {
+    resize();
+    prevX = mouseX;
+    prevY = mouseY;
+    mouseX += (targetX - mouseX) * 0.085;
+    mouseY += (targetY - mouseY) * 0.085;
+
+    if (prefersReduced) {
+      currentDark = targetDark;
+    } else {
+      currentDark += (targetDark - currentDark) * 0.1;
+      if (Math.abs(targetDark - currentDark) < 0.002) {
+        currentDark = targetDark;
+      }
+    }
+
+    const velX = mouseX - prevX;
+    const velY = mouseY - prevY;
+    const t = prefersReduced ? 1.4 : (now - start) * 0.001;
+
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    gl.useProgram(prog);
+    gl.enableVertexAttribArray(aPos);
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
+
+    gl.uniform1f(uTime, t);
+    gl.uniform2f(uMouse, mouseX, mouseY);
+    gl.uniform2f(uVel, velX, velY);
+    gl.uniform2f(uRes, canvas.width, canvas.height);
+    gl.uniform1f(uDark, currentDark);
+
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  };
+
+  const render = (now: number) => {
+    drawFrame(now);
+    if (!prefersReduced) {
+      rafId = requestAnimationFrame(render);
     }
   };
 
@@ -159,53 +259,34 @@ export function initHeroCanvas(canvas: HTMLCanvasElement | null): () => void {
     );
   };
 
-  window.addEventListener('pointermove', onPointerMove, { passive: true });
-  window.addEventListener('resize', resize, { passive: true });
-  resize();
-
-  const prefersReduced = window.matchMedia(
-    '(prefers-reduced-motion: reduce)'
-  ).matches;
-  const start = performance.now();
-
-  const render = (now: number) => {
-    resize();
-    prevX = mouseX;
-    prevY = mouseY;
-    mouseX += (targetX - mouseX) * 0.085;
-    mouseY += (targetY - mouseY) * 0.085;
-
-    const velX = mouseX - prevX;
-    const velY = mouseY - prevY;
-    const t = prefersReduced ? 0.0 : (now - start) * 0.001;
-
-    gl.viewport(0, 0, canvas.width, canvas.height);
-    gl.useProgram(prog);
-    gl.enableVertexAttribArray(aPos);
-    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
-    gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
-
-    gl.uniform1f(uTime, t);
-    gl.uniform2f(uMouse, mouseX, mouseY);
-    gl.uniform2f(uVel, velX, velY);
-    gl.uniform2f(uRes, canvas.width, canvas.height);
-
-    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-
-    if (!prefersReduced) {
-      rafId = requestAnimationFrame(render);
+  const onResize = () => {
+    if (prefersReduced) {
+      drawFrame(performance.now());
+    } else {
+      resize();
     }
   };
 
+  window.addEventListener('pointermove', onPointerMove, { passive: true });
+  window.addEventListener('resize', onResize, { passive: true });
+  resize();
   rafId = requestAnimationFrame(render);
 
-  return () => {
-    cancelAnimationFrame(rafId);
-    window.removeEventListener('pointermove', onPointerMove);
-    window.removeEventListener('resize', resize);
-    gl.deleteBuffer(buf);
-    gl.deleteShader(vs);
-    gl.deleteShader(fs);
-    gl.deleteProgram(prog);
+  return {
+    setTheme(theme: OceanTheme) {
+      targetDark = theme === 'dark' ? 1 : 0;
+      if (prefersReduced) {
+        drawFrame(performance.now());
+      }
+    },
+    destroy() {
+      cancelAnimationFrame(rafId);
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('resize', onResize);
+      gl.deleteBuffer(buf);
+      gl.deleteShader(vs);
+      gl.deleteShader(fs);
+      gl.deleteProgram(prog);
+    },
   };
 }

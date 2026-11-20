@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Fasya Tri Nugroho · Software Engineer Portfolio</title>
+    <meta
+      name="description"
+      content="Fasya Tri Nugroho (Dioscuri222) · Software Engineer crafting backend systems, modern web applications, and cloud architectures."
+    />
+    <meta name="theme-color" content="#F3F8F9" />
+    <meta
+      property="og:title"
+      content="Fasya Tri Nugroho · Software Engineer Portfolio"
+    />
+    <meta
+      property="og:description"
+      content="Fasya Tri Nugroho (Dioscuri222) · Software Engineer crafting backend systems, modern web applications, and cloud architectures."
+    />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('ocean-theme');
+          var theme =
+            saved === 'dark' || saved === 'light'
+              ? saved
+              : window.matchMedia('(prefers-color-scheme: dark)').matches
+              ? 'dark'
+              : 'light';
+          document.documentElement.dataset.theme = theme;
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) {
+            meta.setAttribute('content', theme === 'dark' ? '#04151F' : '#F3F8F9');
+          }
+        } catch (e) {}
+      })();
+    </script>
+    <script type="module" crossorigin src="/assets/index-BLSwMgRk.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-CAVSL0qs.css">
+  </head>
+  <body>
+    <div id="root"></div>
+  </body>
+</html>
