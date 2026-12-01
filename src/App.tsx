@@ -41,6 +41,8 @@ interface ProjectItem {
   stack: string[];
   image: string;
   repoUrl: string;
+  demoUrl?: string;
+  demoLabel?: string;
 }
 
 interface CredentialItem {
@@ -174,6 +176,54 @@ const PORTFOLIO_PROJECTS: ProjectItem[] = [
     stack: ['AWS', 'Linux', 'Docker', 'CI/CD'],
     image: imgWorkbench,
     repoUrl: PROFILE.githubUrl,
+  },
+  {
+    id: 'local-rag',
+    index: '06',
+    title: 'LocalRAG — Hybrid Codebase Explorer',
+    category: 'AI & Developer Tooling',
+    year: '2026',
+    summary:
+      '100% local two-stage codebase indexing and summarization tool with an MCP server that maps repositories and retrieves relevant code snippets with zero cloud token cost.',
+    architectureNote:
+      'Stage 1 pairs Jina Code Embeddings with an incremental SHA-256 SQLite vector store and hybrid lexical boost; Stage 2 synthesizes cited answers and PROJECT_MAP.md via Qwen3.5-4B on Ollama, exposed over a 7-tool JSON-RPC 2.0 stdio MCP server with deterministic coverage and Recall@k evaluation.',
+    outcome:
+      'Fast, privacy-first repository search, architecture mapping, and measurable retrieval coverage running locally within a ~2.7 GB VRAM budget.',
+    stack: [
+      'Python',
+      'SQLite',
+      'Ollama',
+      'Jina Code Embeddings',
+      'Qwen3.5-4B',
+      'MCP Server',
+    ],
+    image: imgCompiler,
+    repoUrl: 'https://github.com/Dioscuri222/local-code-rag',
+  },
+  {
+    id: 'local-folio',
+    index: '07',
+    title: 'Local-Folio — Offline Document & PDF Studio',
+    category: 'Full-Stack & Local AI',
+    year: '2026',
+    summary:
+      '100% local, privacy-first web suite for unlimited document-to-Markdown conversion, offline batch OCR for rotated photos and scanned PDFs, and a 29-tool PDF Studio with zero cloud uploads.',
+    architectureNote:
+      'FastAPI and Uvicorn backend integrating Microsoft MarkItDown, RapidOCR (ONNX) with auto-orientation, PyMuPDF, pikepdf, and Office/HTML-to-PDF pipelines behind a single-file frontend with Ctrl+K global search and live per-page job progress.',
+    outcome:
+      'Eliminates online batch limits and privacy risks with one-click Windows offline deployment plus a browser-only Hugging Face Static Space demo.',
+    stack: [
+      'Python',
+      'FastAPI',
+      'RapidOCR',
+      'MarkItDown',
+      'PyMuPDF',
+      'HTML/JS',
+    ],
+    image: imgWorkbench,
+    repoUrl: 'https://github.com/Dioscuri222/Local-Folio',
+    demoUrl: 'https://huggingface.co/spaces/Dioscuri222/local-folio',
+    demoLabel: 'Try Online Demo',
   },
 ];
 
@@ -2360,11 +2410,28 @@ export default function App() {
                   rel="noopener noreferrer"
                   className="action-btn is-primary"
                 >
-                  <span>Browse GitHub ({PROFILE.alias})</span>
+                  <span>
+                    {lastProject.repoUrl === PROFILE.githubUrl
+                      ? `Browse GitHub (${PROFILE.alias})`
+                      : 'View Repository on GitHub'}
+                  </span>
                   <span className="action-btn-icon dir-up-right">
                     <ArrowUpRightIcon />
                   </span>
                 </a>
+                {lastProject.demoUrl && (
+                  <a
+                    href={lastProject.demoUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="action-btn is-outline"
+                  >
+                    <span>{lastProject.demoLabel ?? 'Live Demo'}</span>
+                    <span className="action-btn-icon dir-up-right">
+                      <ArrowUpRightIcon />
+                    </span>
+                  </a>
+                )}
                 <button
                   type="button"
                   className="action-btn is-outline"
