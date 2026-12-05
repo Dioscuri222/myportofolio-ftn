@@ -91,8 +91,60 @@ const PROFILE = {
 
 const PORTFOLIO_PROJECTS: ProjectItem[] = [
   {
-    id: 'local-genai-llm-infrastructure',
+    id: 'local-folio',
     index: '01',
+    title: 'Local-Folio — Offline Document & PDF Studio',
+    category: 'Full-Stack & Local AI',
+    year: '2026',
+    summary:
+      '100% local, privacy-first web suite for unlimited document-to-Markdown conversion, offline batch OCR for rotated photos and scanned PDFs, and a 29-tool PDF Studio with zero cloud uploads.',
+    architectureNote:
+      'FastAPI and Uvicorn backend integrating Microsoft MarkItDown, RapidOCR (ONNX) with auto-orientation, PyMuPDF, pikepdf, and Office/HTML-to-PDF pipelines behind a single-file frontend with Ctrl+K global search and live per-page job progress.',
+    outcome:
+      'Eliminates online batch limits and privacy risks with one-click Windows offline deployment plus a browser-only Hugging Face Static Space demo.',
+    stack: [
+      'Python',
+      'FastAPI',
+      'RapidOCR',
+      'MarkItDown',
+      'PyMuPDF',
+      'HTML/JS',
+    ],
+    image: imgWorkbench,
+    repoUrl: 'https://github.com/Dioscuri222/Local-Folio',
+    demoUrl: 'https://huggingface.co/spaces/Dioscuri222/local-folio',
+    demoLabel: 'Try Online Demo',
+  },
+  {
+    id: 'local-rag',
+    index: '02',
+    title: 'Local Multimodal RAG — Hybrid Code & Document Explorer',
+    category: 'AI & Developer Tooling',
+    year: '2026',
+    summary:
+      '100% local two-stage codebase and multimodal document RAG engine with an 8-tool MCP server and ZeroGPU Gradio demo—indexing code, PDFs, Office docs, Markdown tables, LaTeX equations, and images with zero cloud token cost.',
+    architectureNote:
+      'Unified SQLite v3 + FTS5 BM25 + RRF vector store with PyMuPDF/Office/Markdown parsers, zip-bomb & path-traversal security guards, optional PyO3 Rust accelerator, and strict 4GB VRAM handoff across Ollama VLM (Qwen2.5-VL 3B), Jina Code Embeddings, and Qwen3.5-4B.',
+    outcome:
+      'Fast, privacy-first search across code and multimodal documents with 100% deterministic coverage, Recall@k evaluation, and an interactive Hugging Face ZeroGPU Gradio 5 demo.',
+    stack: [
+      'Python',
+      'SQLite FTS5',
+      'Ollama',
+      'Qwen2.5-VL',
+      'Jina Embeddings',
+      'PyMuPDF',
+      'MCP Server',
+      'Gradio',
+    ],
+    image: imgCompiler,
+    repoUrl: 'https://github.com/Dioscuri222/local-multimodal-rag',
+    demoUrl: 'https://huggingface.co/spaces/Dioscuri222/local-multimodal-rag',
+    demoLabel: 'Try ZeroGPU Demo',
+  },
+  {
+    id: 'local-genai-llm-infrastructure',
+    index: '03',
     title: 'Local Generative AI & LLM Infrastructure',
     category: 'AI Infrastructure',
     year: '2026',
@@ -115,7 +167,7 @@ const PORTFOLIO_PROJECTS: ProjectItem[] = [
   },
   {
     id: 'distributed-event-engine',
-    index: '02',
+    index: '04',
     title: 'Distributed Event Orchestrator',
     category: 'Backend Systems',
     year: '2026',
@@ -131,7 +183,7 @@ const PORTFOLIO_PROJECTS: ProjectItem[] = [
   },
   {
     id: 'telemetry-health-console',
-    index: '03',
+    index: '05',
     title: 'Telemetry & Health Console',
     category: 'Full-Stack Web',
     year: '2026',
@@ -147,7 +199,7 @@ const PORTFOLIO_PROJECTS: ProjectItem[] = [
   },
   {
     id: 'schema-codegen-cli',
-    index: '04',
+    index: '06',
     title: 'Schema & API Codegen CLI',
     category: 'Developer Tooling',
     year: '2025',
@@ -163,7 +215,7 @@ const PORTFOLIO_PROJECTS: ProjectItem[] = [
   },
   {
     id: 'cloud-lab-workbench',
-    index: '05',
+    index: '07',
     title: 'Cloud & Systems Workbench',
     category: 'Infrastructure',
     year: '2025',
@@ -176,54 +228,6 @@ const PORTFOLIO_PROJECTS: ProjectItem[] = [
     stack: ['AWS', 'Linux', 'Docker', 'CI/CD'],
     image: imgWorkbench,
     repoUrl: PROFILE.githubUrl,
-  },
-  {
-    id: 'local-rag',
-    index: '06',
-    title: 'LocalRAG — Hybrid Codebase Explorer',
-    category: 'AI & Developer Tooling',
-    year: '2026',
-    summary:
-      '100% local two-stage codebase indexing and summarization tool with an MCP server that maps repositories and retrieves relevant code snippets with zero cloud token cost.',
-    architectureNote:
-      'Stage 1 pairs Jina Code Embeddings with an incremental SHA-256 SQLite vector store and hybrid lexical boost; Stage 2 synthesizes cited answers and PROJECT_MAP.md via Qwen3.5-4B on Ollama, exposed over a 7-tool JSON-RPC 2.0 stdio MCP server with deterministic coverage and Recall@k evaluation.',
-    outcome:
-      'Fast, privacy-first repository search, architecture mapping, and measurable retrieval coverage running locally within a ~2.7 GB VRAM budget.',
-    stack: [
-      'Python',
-      'SQLite',
-      'Ollama',
-      'Jina Code Embeddings',
-      'Qwen3.5-4B',
-      'MCP Server',
-    ],
-    image: imgCompiler,
-    repoUrl: 'https://github.com/Dioscuri222/local-code-rag',
-  },
-  {
-    id: 'local-folio',
-    index: '07',
-    title: 'Local-Folio — Offline Document & PDF Studio',
-    category: 'Full-Stack & Local AI',
-    year: '2026',
-    summary:
-      '100% local, privacy-first web suite for unlimited document-to-Markdown conversion, offline batch OCR for rotated photos and scanned PDFs, and a 29-tool PDF Studio with zero cloud uploads.',
-    architectureNote:
-      'FastAPI and Uvicorn backend integrating Microsoft MarkItDown, RapidOCR (ONNX) with auto-orientation, PyMuPDF, pikepdf, and Office/HTML-to-PDF pipelines behind a single-file frontend with Ctrl+K global search and live per-page job progress.',
-    outcome:
-      'Eliminates online batch limits and privacy risks with one-click Windows offline deployment plus a browser-only Hugging Face Static Space demo.',
-    stack: [
-      'Python',
-      'FastAPI',
-      'RapidOCR',
-      'MarkItDown',
-      'PyMuPDF',
-      'HTML/JS',
-    ],
-    image: imgWorkbench,
-    repoUrl: 'https://github.com/Dioscuri222/Local-Folio',
-    demoUrl: 'https://huggingface.co/spaces/Dioscuri222/local-folio',
-    demoLabel: 'Try Online Demo',
   },
 ];
 
