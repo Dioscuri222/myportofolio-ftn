@@ -85,6 +85,8 @@ const PROFILE = {
   email: 'fasyanovember@gmail.com',
   githubUrl: 'https://github.com/Dioscuri222',
   githubLabel: 'github.com/Dioscuri222',
+  huggingfaceUrl: 'https://huggingface.co/Dioscuri222',
+  huggingfaceLabel: 'huggingface.co/Dioscuri222',
   linkedinUrl: 'https://www.linkedin.com/in/fasya-tri-nugroho-48743537a/',
   linkedinLabel: 'linkedin.com/in/fasya-tri-nugroho-48743537a',
 };
@@ -545,6 +547,42 @@ function MenuIcon() {
       aria-hidden="true"
     >
       <path d="M4 6h16M4 12h16M4 18h16" />
+    </svg>
+  );
+}
+
+function GitHubIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width="1.2em"
+      height="1.2em"
+      fill="currentColor"
+      aria-hidden="true"
+    >
+      <path d="M12 2C6.477 2 2 6.59 2 12.253c0 4.53 2.865 8.372 6.839 9.728.5.095.683-.222.683-.494 0-.244-.009-.89-.014-1.747-2.782.619-3.369-1.375-3.369-1.375-.455-1.183-1.11-1.498-1.11-1.498-.908-.637.069-.624.069-.624 1.003.072 1.531 1.057 1.531 1.057.892 1.568 2.341 1.115 2.91.853.091-.663.35-1.115.636-1.371-2.221-.259-4.555-1.139-4.555-5.069 0-1.12.39-2.035 1.029-2.752-.103-.26-.446-1.304.098-2.718 0 0 .84-.276 2.75 1.051A9.36 9.36 0 0 1 12 6.844c.85.004 1.705.118 2.504.346 1.909-1.327 2.748-1.051 2.748-1.051.546 1.414.202 2.458.1 2.718.64.717 1.028 1.632 1.028 2.752 0 3.94-2.338 4.807-4.566 5.061.359.318.679.944.679 1.903 0 1.374-.012 2.482-.012 2.82 0 .275.18.594.688.493C19.138 20.62 22 16.78 22 12.253 22 6.59 17.523 2 12 2Z" />
+    </svg>
+  );
+}
+
+function HuggingFaceIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width="1.25em"
+      height="1.25em"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.65"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <circle cx="12" cy="11.5" r="7.75" />
+      <path d="M8.75 10.1a1.15 1.15 0 0 1 2 0M13.25 10.1a1.15 1.15 0 0 1 2 0" />
+      <path d="M9.1 13.6c.75 1.35 1.75 2 2.9 2s2.15-.65 2.9-2" />
+      <path d="M5.2 14.3c-.95.2-1.7.95-1.7 1.95 0 1.25 1.1 2.1 2.45 2.1 1.1 0 1.95-.55 2.45-1.3" />
+      <path d="M18.8 14.3c.95.2 1.7.95 1.7 1.95 0 1.25-1.1 2.1-2.45 2.1-1.1 0-1.95-.55-2.45-1.3" />
     </svg>
   );
 }
@@ -1398,6 +1436,31 @@ export default function App() {
                 {item.label}
               </button>
             ))}
+
+            <span className="header-nav-divider" aria-hidden="true" />
+
+            <div className="header-nav-socials" aria-label="External profiles">
+              <a
+                href={PROFILE.githubUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="header-social-link"
+                aria-label={`GitHub profile (${PROFILE.alias})`}
+                title={`GitHub · ${PROFILE.alias}`}
+              >
+                <GitHubIcon />
+              </a>
+              <a
+                href={PROFILE.huggingfaceUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="header-social-link"
+                aria-label={`Hugging Face profile (${PROFILE.alias})`}
+                title={`Hugging Face · ${PROFILE.alias}`}
+              >
+                <HuggingFaceIcon />
+              </a>
+            </div>
           </nav>
 
           <div className="header-right">
