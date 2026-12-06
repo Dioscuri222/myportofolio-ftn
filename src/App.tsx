@@ -11,11 +11,20 @@ import {
   useState,
 } from 'react';
 import Lenis from 'lenis';
+import gsap from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import {
   HeroCanvasController,
   initHeroCanvas,
   OceanTheme,
 } from './webgl/heroCanvas';
+import {
+  initTidalWashCanvas,
+  TidalWashController,
+  TidalWashVariant,
+} from './webgl/tidalWashCanvas';
+
+gsap.registerPlugin(ScrollTrigger);
 import imgLocalAi from './assets/images/project_local_ai_infra_1795188550548.jpg';
 import imgDistributed from './assets/images/project_distributed_engine_1794588879854.jpg';
 import imgTelemetry from './assets/images/project_observability_suite_1794588879851.jpg';
@@ -1040,10 +1049,22 @@ export default function App() {
 
   const heroCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const heroControllerRef = useRef<HeroCanvasController | null>(null);
+  const tidalCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const tidalControllerRef = useRef<TidalWashController | null>(null);
+  const themeRef = useRef<OceanTheme>(theme);
   const heroNameStageRef = useRef<HTMLDivElement | null>(null);
   const statsPanelRef = useRef<HTMLDivElement | null>(null);
   const lenisRef = useRef<Lenis | null>(null);
   const copyTimerRef = useRef<number | null>(null);
+
+  const [tidalChapter, setTidalChapter] = useState<{
+    index: string;
+    title: string;
+    subtitle: string;
+    variant: TidalWashVariant;
+    opacity: number;
+    yOffset: number;
+  } | null>(null);
 
   // Preserve modal payloads while closing animation finishes
   useEffect(() => {
@@ -1074,6 +1095,7 @@ export default function App() {
 
   // 1. Sync Ocean Theme to DOM, localStorage, theme-color meta, and WebGL canvas
   useEffect(() => {
+    themeRef.current = theme;
     document.documentElement.dataset.theme = theme;
     try {
       localStorage.setItem('ocean-theme', theme);
@@ -1082,7 +1104,7 @@ export default function App() {
     }
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) {
-      meta.setAttribute('content', theme === 'dark' ? '#04151F' : '#F3F8F9');
+      meta.setAttribute('content', theme === 'dark' ? '#0A2540' : '#F2F9FF');
     }
     heroControllerRef.current?.setTheme(theme);
   }, [theme]);
@@ -1126,12 +1148,103 @@ export default function App() {
 
     let lenis: Lenis | null = null;
     let rafId = 0;
+    const tidalTriggers: ScrollTrigger[] = [];
+    let tidalCtrl: TidalWashController | null = null;
+
     if (!prefersReduced) {
       window.addEventListener('pointermove', onHeroPointerMove, {
         passive: true,
       });
       lenis = new Lenis({ smoothWheel: true });
       lenisRef.current = lenis;
+      lenis.on('scroll', ScrollTrigger.update);
+
+      // Initialize WebGL2 Tidal Wash scroll-transition overlay
+      tidalCtrl = initTidalWashCanvas(tidalCanvasRef.current);
+      tidalControllerRef.current = tidalCtrl;
+
+      const bands = Array.from(
+        document.querySelectorAll<HTMLElement>('[data-tidal-band]')
+      );
+      const bandProgress = new Map<HTMLElement, number>();
+
+      const flushTidalState = () => {
+        let activeEl: HTMLElement | null = null;
+        let activeProg = 0;
+        let bestCenterDist = 999;
+
+        bandProgress.forEach((prog, el) => {
+          if (prog > 0.002 && prog < 0.998) {
+            const dist = Math.abs(prog - 0.5);
+            if (dist < bestCenterDist) {
+              bestCenterDist = dist;
+              activeEl = el;
+              activeProg = prog;
+            }
+          }
+        });
+
+        if (activeEl) {
+          const el = activeEl as HTMLElement;
+          const variant =
+            (el.dataset.tidalVariant as TidalWashVariant) || 'pelagic';
+          tidalCtrl?.update({
+            progress: activeProg,
+            variant,
+            theme: themeRef.current,
+          });
+
+          // Peak chapter title visibility only while the wash covers the center (0.34..0.66)
+          const titleIn = Math.max(0, Math.min(1, (activeProg - 0.34) / 0.12));
+          const titleOut = Math.max(0, Math.min(1, (0.66 - activeProg) / 0.12));
+          const opacity = Math.min(titleIn, titleOut);
+          const yOffset = (0.5 - activeProg) * 36;
+
+          if (opacity > 0.02) {
+            setTidalChapter({
+              index: el.dataset.tidalIndex || '',
+              title: el.dataset.tidalTitle || '',
+              subtitle: el.dataset.tidalSubtitle || '',
+              variant,
+              opacity,
+              yOffset,
+            });
+          } else {
+            setTidalChapter(null);
+          }
+        } else {
+          tidalCtrl?.update({
+            progress: 0,
+            variant: 'pelagic',
+            theme: themeRef.current,
+          });
+          setTidalChapter(null);
+        }
+      };
+
+      bands.forEach((band) => {
+        bandProgress.set(band, 0);
+        const st = ScrollTrigger.create({
+          trigger: band,
+          start: 'top bottom',
+          end: 'bottom top',
+          scrub: 0.35,
+          onUpdate: (self) => {
+            bandProgress.set(band, self.progress);
+            flushTidalState();
+          },
+          onLeave: () => {
+            bandProgress.set(band, 0);
+            flushTidalState();
+          },
+          onLeaveBack: () => {
+            bandProgress.set(band, 0);
+            flushTidalState();
+          },
+        });
+        tidalTriggers.push(st);
+      });
+
       const raf = (t: number) => {
         lenis?.raf(t);
         const stage = heroNameStageRef.current;
@@ -1149,6 +1262,9 @@ export default function App() {
     return () => {
       controller.destroy();
       heroControllerRef.current = null;
+      tidalTriggers.forEach((st) => st.kill());
+      tidalCtrl?.destroy();
+      tidalControllerRef.current = null;
       window.removeEventListener('pointermove', onHeroPointerMove);
       cancelAnimationFrame(rafId);
       lenis?.destroy();
@@ -1156,7 +1272,7 @@ export default function App() {
     };
   }, []);
 
-  // 3. PageLoader 000 -> 100 curtain animation (snappy 900ms fill)
+  // 3. PageLoader 0% -> 100% Ocean Liquid Fill + WebGL2 Tidal Wash Exit
   useEffect(() => {
     const prefersReduced = window.matchMedia(
       '(prefers-reduced-motion: reduce)'
@@ -1169,35 +1285,86 @@ export default function App() {
       return;
     }
 
-    const FILL_MS = 900;
+    const FILL_MS = 1500;
+    const HOLD_MS = 500;
+    const EXIT_MS = 1500;
     const start = performance.now();
     let rafId = 0;
-    let exitTimer = 0;
 
     const easeInOutCubic = (t: number) =>
       t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+    const easeOutCubic = (t: number) => 1 - Math.pow(1 - t, 3);
 
-    const tick = (now: number) => {
-      const elapsed = now - start;
-      const t = Math.min(1, elapsed / FILL_MS);
-      const val = Math.round(easeInOutCubic(t) * 100);
-      setLoaderProgress(val);
+    let holdStart = 0;
+    let exitStart = 0;
+
+    const tickExit = (now: number) => {
+      const elapsed = now - exitStart;
+      const t = Math.min(1, elapsed / EXIT_MS);
+      const eased = easeOutCubic(t);
+      const washProg = 0.5 + eased * 0.5; // 0.50 -> 1.00 sweeps upward off top
+
+      tidalControllerRef.current?.update({
+        progress: washProg,
+        variant: 'pelagic',
+        theme: themeRef.current,
+      });
 
       if (t < 1) {
-        rafId = requestAnimationFrame(tick);
+        rafId = requestAnimationFrame(tickExit);
       } else {
-        setLoaderExiting(true);
-        exitTimer = window.setTimeout(() => {
-          setReady(true);
-          setLoaderMounted(false);
-        }, 520);
+        tidalControllerRef.current?.update({
+          progress: 0,
+          variant: 'pelagic',
+          theme: themeRef.current,
+        });
+        setLoaderMounted(false);
       }
     };
 
-    rafId = requestAnimationFrame(tick);
+    const tickHold = (now: number) => {
+      const elapsed = now - holdStart;
+      tidalControllerRef.current?.update({
+        progress: 0.5,
+        variant: 'pelagic',
+        theme: themeRef.current,
+      });
+
+      if (elapsed < HOLD_MS) {
+        rafId = requestAnimationFrame(tickHold);
+      } else {
+        setLoaderExiting(true);
+        setReady(true);
+        exitStart = performance.now();
+        rafId = requestAnimationFrame(tickExit);
+      }
+    };
+
+    const tickFill = (now: number) => {
+      const elapsed = now - start;
+      const t = Math.min(1, elapsed / FILL_MS);
+      const eased = easeInOutCubic(t);
+      const val = Math.round(eased * 100);
+      setLoaderProgress(val);
+
+      // Rising tidal wave fills the opening viewport in sync with 0 -> 100%
+      tidalControllerRef.current?.update({
+        progress: eased * 0.5,
+        variant: 'pelagic',
+        theme: themeRef.current,
+      });
+
+      if (t < 1) {
+        rafId = requestAnimationFrame(tickFill);
+      } else {
+        holdStart = performance.now();
+        rafId = requestAnimationFrame(tickHold);
+      }
+    };
+
+    rafId = requestAnimationFrame(tickFill);
     return () => {
       cancelAnimationFrame(rafId);
-      window.clearTimeout(exitTimer);
     };
   }, []);
 
@@ -1477,42 +1644,72 @@ export default function App() {
       </a>
 
       {/* =====================================================================
-          PAGE LOADER (Ocean Depth Curtain)
+          PAGE LOADER (Ocean Liquid Percentage + WebGL2 Tidal Wave Reveal)
          ===================================================================== */}
       {loaderMounted && (
-        <div
-          className={`page-loader${loaderExiting ? ' is-exiting' : ''}`}
-          role="status"
-          aria-live="polite"
-          aria-label="Loading portfolio"
-        >
-          <div className="loader-center">
-            <div className="loader-brand">
-              <span className="loader-mark">
-                <OceanWaveMark />
-              </span>
-              <span>{PROFILE.name}</span>
-            </div>
-            <p className="loader-tagline">
-              Software systems engineered for depth, clarity, and endurance.
-            </p>
-          </div>
+        <>
+          <div
+            className={`page-loader-bg${loaderExiting ? ' is-exiting' : ''}`}
+            aria-hidden="true"
+          />
+          <div
+            className={`page-loader-content${
+              loaderExiting ? ' is-exiting' : ''
+            }`}
+            role="status"
+            aria-live="polite"
+            aria-label={`Loading ${loaderProgress}%`}
+          >
+            <span className="loader-label">Loading</span>
 
-          <div className="loader-progress-wrap">
-            <div className="loader-track">
-              <div
-                className="loader-fill"
-                style={{ width: `${loaderProgress}%` }}
-              />
-            </div>
-            <div className="loader-meta">
-              <span>Charting surface</span>
-              <span className="loader-count tabular-nums">
-                {String(loaderProgress).padStart(3, '0')}
-              </span>
+            <div className="loader-ocean-pct" aria-hidden="true">
+              <svg
+                className="loader-pct-svg"
+                viewBox="0 0 360 120"
+                role="presentation"
+              >
+                <defs>
+                  <clipPath id="loader-pct-clip">
+                    <text
+                      x="180"
+                      y="96"
+                      textAnchor="middle"
+                      className="loader-pct-text tabular-nums"
+                    >
+                      {loaderProgress}%
+                    </text>
+                  </clipPath>
+                </defs>
+
+                {/* Base subtle outline / muted depth text */}
+                <text
+                  x="180"
+                  y="96"
+                  textAnchor="middle"
+                  className="loader-pct-text loader-pct-ghost tabular-nums"
+                >
+                  {loaderProgress}%
+                </text>
+
+                {/* Rising undulating ocean waves clipped inside the 0% -> 100% digits */}
+                <g clipPath="url(#loader-pct-clip)">
+                  <g
+                    transform={`translate(0, ${112 - loaderProgress * 1.18})`}
+                  >
+                    <path
+                      className="loader-wave-back"
+                      d="M-180 18 Q-135 2 -90 18 T0 18 T90 18 T180 18 T270 18 T360 18 T450 18 T540 18 L540 160 L-180 160 Z"
+                    />
+                    <path
+                      className="loader-wave-front"
+                      d="M-180 14 Q-135 28 -90 14 T0 14 T90 14 T180 14 T270 14 T360 14 T450 14 T540 14 L540 160 L-180 160 Z"
+                    />
+                  </g>
+                </g>
+              </svg>
             </div>
           </div>
-        </div>
+        </>
       )}
 
       {/* =====================================================================
@@ -1676,6 +1873,17 @@ export default function App() {
 
           <OceanWaveHorizon className="hero-wave-crest" />
         </section>
+
+        {/* Scroll-Driven Tidal Wash Chapter 01 (Pelagic Wash -> About) */}
+        <div
+          className="tidal-interlude"
+          data-tidal-band="true"
+          data-tidal-variant="pelagic"
+          data-tidal-index="#01"
+          data-tidal-title="The Engineer"
+          data-tidal-subtitle="Architecture, craft & engineering narrative"
+          aria-hidden="true"
+        />
 
         {/* ===================================================================
             SECTION 2: ABOUT (#about)
@@ -1868,6 +2076,17 @@ export default function App() {
           </div>
         </section>
 
+        {/* Scroll-Driven Tidal Wash Chapter 02 (Seafoam Wash -> Credentials) */}
+        <div
+          className="tidal-interlude"
+          data-tidal-band="true"
+          data-tidal-variant="seafoam"
+          data-tidal-index="#02"
+          data-tidal-title="Badges & Certificates"
+          data-tidal-subtitle="Verified AWS, Cisco & competitive achievements"
+          aria-hidden="true"
+        />
+
         {/* ===================================================================
             SECTION 5: CERTIFICATES & ACHIEVEMENTS (#credentials)
            =================================================================== */}
@@ -2042,6 +2261,17 @@ export default function App() {
             </ul>
           </div>
         </section>
+
+        {/* Scroll-Driven Tidal Wash Chapter 03 (Pelagic Wash -> Verified Record) */}
+        <div
+          className="tidal-interlude"
+          data-tidal-band="true"
+          data-tidal-variant="pelagic"
+          data-tidal-index="#03"
+          data-tidal-title="Verified Record"
+          data-tidal-subtitle="Proof in the work, ready for collaboration"
+          aria-hidden="true"
+        />
 
         {/* ===================================================================
             SECTION 7: STATS (#stats): Deep Pelagic Trench Panel
@@ -2780,6 +3010,31 @@ export default function App() {
               </div>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* =====================================================================
+          SCROLL-DRIVEN TIDAL WASH OVERLAY (WebGL2 + Chapter Watermark)
+         ===================================================================== */}
+      <canvas
+        ref={tidalCanvasRef}
+        className={`tidal-wash-canvas${loaderMounted ? ' is-opening' : ''}`}
+        aria-hidden="true"
+      />
+      {tidalChapter && (
+        <div
+          className={`tidal-chapter-overlay is-${tidalChapter.variant}`}
+          style={{
+            opacity: tidalChapter.opacity,
+            transform: `translate3d(0, ${tidalChapter.yOffset.toFixed(1)}px, 0)`,
+          }}
+          aria-hidden="true"
+        >
+          <span className="tidal-chapter-index tabular-nums">
+            {tidalChapter.index}
+          </span>
+          <span className="tidal-chapter-title">{tidalChapter.title}</span>
+          <span className="tidal-chapter-sub">{tidalChapter.subtitle}</span>
         </div>
       )}
 

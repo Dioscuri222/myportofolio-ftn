@@ -106,29 +106,29 @@ export function initHeroCanvas(
     float wakeOuter = exp(-dist * dist * 2.1);
     float wakeCore  = exp(-dist * dist * 7.0);
 
-    // ── LIGHT PALETTE: Sunlit Shallows (keeps center bright for >= 10:1 dark ink) ──
-    vec3 lightSurface = vec3(0.953, 0.973, 0.976); // #F3F8F9 seafoam mist
-    vec3 lightLagoon  = vec3(0.835, 0.918, 0.937); // #D5EAEF shallow lagoon
-    vec3 lightReef    = vec3(0.569, 0.808, 0.859); // #91CEDB sunlit reef aqua
-    vec3 lightLineCol = vec3(0.043, 0.431, 0.518); // #0B6E84 reef teal contour
+    // ── LIGHT PALETTE: Bright Sky-Ocean (keeps center bright for >= 10:1 dark ink) ──
+    vec3 lightSurface = vec3(0.949, 0.976, 1.000); // #F2F9FF airy sky mist
+    vec3 lightLagoon  = vec3(0.812, 0.918, 0.996); // #CFEAFE sunlit sky blue
+    vec3 lightReef    = vec3(0.490, 0.827, 0.988); // #7DD3FC bright sky ripple
+    vec3 lightLineCol = vec3(0.008, 0.467, 0.741); // #0277BD sky-ocean contour
 
     vec3 lightCol = mix(lightLagoon, lightSurface, smoothstep(0.06, 0.88, uv.y));
-    lightCol = mix(lightCol, vec3(0.985, 0.996, 1.0), caustics * 0.34);
-    lightCol = mix(lightCol, lightReef, wakeOuter * (0.20 + speedBoost * 0.28));
-    lightCol = mix(lightCol, lightSurface, surfaceRay * 0.18);
-    lightCol = mix(lightCol, lightLineCol, (0.045 + wakeOuter * 0.11) * bathyLine);
+    lightCol = mix(lightCol, vec3(0.985, 0.996, 1.0), caustics * 0.36);
+    lightCol = mix(lightCol, lightReef, wakeOuter * (0.22 + speedBoost * 0.28));
+    lightCol = mix(lightCol, lightSurface, surfaceRay * 0.20);
+    lightCol = mix(lightCol, lightLineCol, (0.05 + wakeOuter * 0.12) * bathyLine);
 
-    // ── DARK PALETTE: Deep Pelagic (keeps center deep for >= 11:1 seafoam text) ──
-    vec3 darkAbyss    = vec3(0.016, 0.082, 0.122); // #04151F abyssal pelagic
-    vec3 darkPelagic  = vec3(0.039, 0.153, 0.220); // #0A2738 mesopelagic blue-teal
-    vec3 darkCurrent  = vec3(0.098, 0.345, 0.435); // #19586F deep reef current
-    vec3 darkBio      = vec3(0.298, 0.765, 0.851); // #4CC3D9 bioluminescent teal
+    // ── DARK PALETTE: Twilight Sky-Ocean (keeps center rich for >= 10:1 light text) ──
+    vec3 darkAbyss    = vec3(0.039, 0.145, 0.251); // #0A2540 twilight sky blue
+    vec3 darkPelagic  = vec3(0.063, 0.231, 0.388); // #103B63 horizon azure
+    vec3 darkCurrent  = vec3(0.008, 0.518, 0.780); // #0284C7 vivid sky current
+    vec3 darkBio      = vec3(0.220, 0.741, 0.973); // #38BDF8 luminous sky blue
 
     vec3 darkCol = mix(darkAbyss, darkPelagic, smoothstep(0.08, 0.96, uv.y));
     darkCol = mix(darkCol, darkCurrent, surfaceRay * 0.28 + caustics * 0.24);
     darkCol = mix(darkCol, darkCurrent, wakeOuter * (0.26 + speedBoost * 0.32));
-    darkCol = mix(darkCol, darkBio, wakeCore * 0.12 + caustics * wakeOuter * 0.12);
-    darkCol = mix(darkCol, darkBio, (0.045 + wakeOuter * 0.13) * bathyLine);
+    darkCol = mix(darkCol, darkBio, wakeCore * 0.14 + caustics * wakeOuter * 0.12);
+    darkCol = mix(darkCol, darkBio, (0.055 + wakeOuter * 0.14) * bathyLine);
 
     vec3 finalCol = mix(lightCol, darkCol, u_dark);
     outColor = vec4(finalCol, 1.0);

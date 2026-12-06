@@ -63,10 +63,10 @@
   /* Tabs sliding (16-tabs-sliding) */
   --tabs-dur: 250ms;
   --tabs-ease: cubic-bezier(0.22, 1, 0.36, 1);
-  --tabs-text-muted: #2D5869;
-  --tabs-text-active: #06202B;
-  --tabs-bar-bg: #E5F1F3;
-  --tabs-pill-bg: #F3F8F9;
+  --tabs-text-muted: #2B5B7A;
+  --tabs-text-active: #082F49;
+  --tabs-bar-bg: #E3F1FD;
+  --tabs-pill-bg: #F8FCFF;
 
   /* Toast open / close (22-toast) */
   --toast-open: 350ms;
@@ -86,10 +86,10 @@
 }
 
 html[data-theme='dark'] {
-  --tabs-text-muted: #8DB8C8;
-  --tabs-text-active: #E8F4F7;
-  --tabs-bar-bg: #092230;
-  --tabs-pill-bg: #113447;
+  --tabs-text-muted: #93C5E8;
+  --tabs-text-active: #F0F9FF;
+  --tabs-bar-bg: #103254;
+  --tabs-pill-bg: #1A4975;
 }
 
 /* ── 06 Modal open / close ───────────────────────────────────── */

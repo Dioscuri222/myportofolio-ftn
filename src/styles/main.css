@@ -7,25 +7,25 @@
 html[data-theme='light'] {
   --font-sans: 'Space Grotesk', -apple-system, BlinkMacSystemFont, sans-serif;
 
-  /* Sunlit Shallows (Light Ocean) */
-  --background: #F3F8F9;
-  --background-mid: #EAF4F6;
-  --background-deep: #E0EEF2;
-  --surface: #E5F1F3;
-  --surface-elevated: #F8FCFD;
-  --surface-2: #D4E7EB;
-  --foreground: #06202B;
-  --ink: #06202B;
-  --ink-soft: #0C3344;
-  --muted: #2D5869;
-  --line: #BDD8DF;
-  --line-strong: #5A8596;
+  /* Bright Sky-Ocean (Light) */
+  --background: #F2F9FF;
+  --background-mid: #E8F4FE;
+  --background-deep: #DDF0FD;
+  --surface: #E3F1FD;
+  --surface-elevated: #F8FCFF;
+  --surface-2: #CEE6FA;
+  --foreground: #082F49;
+  --ink: #082F49;
+  --ink-soft: #0C4A6E;
+  --muted: #2B5B7A;
+  --line: #B8D9F2;
+  --line-strong: #4F84A8;
 
-  /* Core Ocean + Deliberate Coral Accent */
-  --ocean: #0B6E84;
-  --ocean-bright: #4CC3D9;
-  --ocean-deep: #051C26;
-  --ocean-deep-2: #092A38;
+  /* Core Sky-Ocean + Deliberate Coral Accent */
+  --ocean: #0277BD;
+  --ocean-bright: #38BDF8;
+  --ocean-deep: #0C4A6E;
+  --ocean-deep-2: #075985;
   --coral: #B8431F;
   --coral-soft: rgba(184, 67, 31, 0.12);
 
@@ -33,15 +33,15 @@ html[data-theme='light'] {
   --on-ocean: #FFFFFF;
   --on-coral: #FFFFFF;
   --on-ink: #FFFFFF;
-  --on-deep: #E8F4F7;
-  --on-deep-muted: #9DC4D3;
-  --on-deep-line: rgba(232, 244, 247, 0.16);
-  --focus-ring: #0B6E84;
+  --on-deep: #F0F9FF;
+  --on-deep-muted: #BAE6FD;
+  --on-deep-line: rgba(186, 230, 253, 0.24);
+  --focus-ring: #0277BD;
 
   /* Surface controls in header */
-  --header-chip-bg: rgba(243, 248, 249, 0.92);
+  --header-chip-bg: rgba(242, 249, 255, 0.92);
   --header-chip-hover: #FFFFFF;
-  --backdrop-scrim: rgba(4, 21, 31, 0.56);
+  --backdrop-scrim: rgba(8, 47, 73, 0.48);
 
   /* Deliberate Maritime Radius Scale (R-11) */
   --radius-card: 1.5rem;
@@ -51,49 +51,49 @@ html[data-theme='light'] {
   --container-shell: 84rem;
 
   /* Elevation (R-12: reserved for floating modal & toast) */
-  --shadow-floating: 0 22px 54px rgba(4, 21, 31, 0.22);
-  --shadow-toast: 0 12px 32px rgba(4, 21, 31, 0.18);
+  --shadow-floating: 0 22px 54px rgba(8, 47, 73, 0.2);
+  --shadow-toast: 0 12px 32px rgba(8, 47, 73, 0.18);
 }
 
 html[data-theme='dark'] {
-  /* Deep Pelagic (Dark Ocean) */
-  --background: #04151F;
-  --background-mid: #051A26;
-  --background-deep: #03111A;
-  --surface: #092230;
-  --surface-elevated: #0D2B3D;
-  --surface-2: #12364A;
-  --foreground: #E8F4F7;
-  --ink: #E8F4F7;
-  --ink-soft: #C6E2EA;
-  --muted: #8DB8C8;
-  --line: #173E52;
-  --line-strong: #3A7994;
+  /* Twilight Sky-Ocean (Dark) */
+  --background: #0A2540;
+  --background-mid: #0D2D4D;
+  --background-deep: #081F36;
+  --surface: #103254;
+  --surface-elevated: #143C63;
+  --surface-2: #1A4975;
+  --foreground: #F0F9FF;
+  --ink: #F0F9FF;
+  --ink-soft: #CDE7FA;
+  --muted: #93C5E8;
+  --line: #1E4E78;
+  --line-strong: #4B88B8;
 
-  /* Core Ocean + Deliberate Coral Accent */
-  --ocean: #4CC3D9;
-  --ocean-bright: #7AD9EA;
-  --ocean-deep: #020E16;
-  --ocean-deep-2: #061A26;
+  /* Core Sky-Ocean + Deliberate Coral Accent */
+  --ocean: #38BDF8;
+  --ocean-bright: #7DD3FC;
+  --ocean-deep: #071B30;
+  --ocean-deep-2: #0D2E4E;
   --coral: #F2865E;
   --coral-soft: rgba(242, 134, 94, 0.16);
 
   /* Text on colored surfaces */
-  --on-ocean: #04151F;
-  --on-coral: #04151F;
-  --on-ink: #04151F;
-  --on-deep: #E8F4F7;
-  --on-deep-muted: #8DB8C8;
-  --on-deep-line: rgba(141, 184, 200, 0.22);
-  --focus-ring: #7AD9EA;
+  --on-ocean: #082F49;
+  --on-coral: #082F49;
+  --on-ink: #082F49;
+  --on-deep: #F0F9FF;
+  --on-deep-muted: #A9D3F0;
+  --on-deep-line: rgba(147, 197, 232, 0.24);
+  --focus-ring: #7DD3FC;
 
   /* Surface controls in header */
-  --header-chip-bg: rgba(9, 34, 48, 0.92);
-  --header-chip-hover: #0F3145;
-  --backdrop-scrim: rgba(2, 10, 16, 0.74);
+  --header-chip-bg: rgba(16, 50, 84, 0.92);
+  --header-chip-hover: #17446E;
+  --backdrop-scrim: rgba(5, 20, 36, 0.68);
 
-  --shadow-floating: 0 26px 64px rgba(0, 6, 12, 0.62);
-  --shadow-toast: 0 14px 36px rgba(0, 6, 12, 0.55);
+  --shadow-floating: 0 26px 64px rgba(3, 14, 26, 0.56);
+  --shadow-toast: 0 14px 36px rgba(3, 14, 26, 0.48);
 }
 
 *,
@@ -394,104 +394,103 @@ img {
 }
 
 /* ==========================================================================
-   PAGE LOADER (Ocean Depth Curtain)
+   PAGE LOADER (Minimal 'Loading' + Ocean Wave Liquid Percentage 0% -> 100%)
    ========================================================================== */
-.page-loader {
+.page-loader-bg {
   position: fixed;
   inset: 0;
   z-index: 120;
+  background: #0C4A6E;
+  opacity: 1;
+  transition: opacity 120ms linear;
+}
+
+.page-loader-bg.is-exiting {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.page-loader-content {
+  position: fixed;
+  inset: 0;
+  z-index: 122;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2rem;
-  background: var(--ocean-deep);
-  color: var(--on-deep);
-  transform: translateY(0%);
-  transition: transform var(--duration-very-slow) var(--ease-smooth-out);
-  will-change: transform;
-}
-
-.page-loader.is-exiting {
-  transform: translateY(-100%);
-  pointer-events: none;
-}
-
-.loader-center {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.875rem;
-  text-align: center;
+  gap: 0.25rem;
   padding-inline: 1.5rem;
+  pointer-events: none;
   transition:
     opacity var(--duration-medium) var(--ease-smooth-out),
     transform var(--duration-medium) var(--ease-smooth-out);
 }
 
-.page-loader.is-exiting .loader-center,
-.page-loader.is-exiting .loader-progress-wrap {
+.page-loader-content.is-exiting {
   opacity: 0;
-  transform: translateY(-12px);
+  transform: translateY(-20px);
 }
 
-.loader-brand {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.75rem;
-  font-size: clamp(1.375rem, 3vw, 1.875rem);
+.loader-label {
+  font-size: 0.875rem;
   font-weight: 600;
-  letter-spacing: -0.02em;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: #BAE6FD;
 }
 
-.loader-mark {
-  font-size: 1.75rem;
-  color: var(--ocean-bright);
-  display: inline-flex;
+.loader-ocean-pct {
+  width: min(22rem, 84vw);
+  line-height: 1;
 }
 
-.loader-tagline {
-  max-width: 30ch;
-  font-size: 0.9375rem;
-  color: var(--on-deep-muted);
-}
-
-.loader-progress-wrap {
-  width: min(22rem, 76vw);
-  display: flex;
-  flex-direction: column;
-  gap: 0.625rem;
-  transition:
-    opacity var(--duration-medium) var(--ease-smooth-out),
-    transform var(--duration-medium) var(--ease-smooth-out);
-}
-
-.loader-track {
+.loader-pct-svg {
   width: 100%;
-  height: 2px;
-  background: var(--on-deep-line);
-  overflow: hidden;
-  border-radius: 1px;
+  height: auto;
+  display: block;
+  overflow: visible;
 }
 
-.loader-fill {
-  height: 100%;
-  background: var(--ocean-bright);
-  transition: width 80ms linear;
+.loader-pct-text {
+  font-family: var(--font-sans);
+  font-size: 96px;
+  font-weight: 700;
+  letter-spacing: -0.04em;
 }
 
-.loader-meta {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-size: 0.75rem;
-  font-weight: 500;
-  letter-spacing: 0.05em;
-  color: var(--on-deep-muted);
+.loader-pct-ghost {
+  fill: rgba(224, 242, 254, 0.18);
+  stroke: rgba(125, 211, 252, 0.55);
+  stroke-width: 1.5px;
 }
 
-.loader-count {
-  color: var(--on-deep);
+.loader-wave-back {
+  fill: #0284C7;
+  animation: loaderWaveDrift 2.2s linear infinite;
+}
+
+.loader-wave-front {
+  fill: #7DD3FC;
+  opacity: 0.95;
+  animation: loaderWaveDriftReverse 1.7s linear infinite;
+}
+
+@keyframes loaderWaveDrift {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(180px);
+  }
+}
+
+@keyframes loaderWaveDriftReverse {
+  from {
+    transform: translateX(180px);
+  }
+  to {
+    transform: translateX(0);
+  }
 }
 
 /* ==========================================================================
@@ -810,9 +809,9 @@ img {
   pointer-events: none;
   background: linear-gradient(
     to bottom,
-    rgba(243, 248, 249, 0.32) 0%,
-    rgba(243, 248, 249, 0) 36%,
-    rgba(243, 248, 249, 0.44) 88%,
+    rgba(242, 249, 255, 0.3) 0%,
+    rgba(242, 249, 255, 0) 36%,
+    rgba(242, 249, 255, 0.42) 88%,
     var(--background) 100%
   );
 }
@@ -820,9 +819,9 @@ img {
 html[data-theme='dark'] .hero-vignette {
   background: linear-gradient(
     to bottom,
-    rgba(4, 21, 31, 0.42) 0%,
-    rgba(4, 21, 31, 0.08) 38%,
-    rgba(4, 21, 31, 0.58) 88%,
+    rgba(10, 37, 64, 0.38) 0%,
+    rgba(10, 37, 64, 0.06) 38%,
+    rgba(10, 37, 64, 0.54) 88%,
     var(--background) 100%
   );
 }
@@ -1300,15 +1299,15 @@ html[data-theme='dark'] .hero-center-name .line-inner {
   }
 }
 
-/* Deep ocean scrim guaranteeing >= 7:1 text contrast over every pixel */
+/* Deep sky-ocean scrim guaranteeing >= 7:1 text contrast over every pixel */
 .work-card-scrim {
   position: absolute;
   inset: 0;
   background: linear-gradient(
     to top,
-    rgba(3, 18, 26, 0.96) 18%,
-    rgba(5, 28, 38, 0.78) 58%,
-    rgba(5, 28, 38, 0.84) 100%
+    rgba(8, 47, 73, 0.95) 18%,
+    rgba(12, 74, 110, 0.78) 58%,
+    rgba(12, 74, 110, 0.84) 100%
   );
   pointer-events: none;
 }
@@ -2348,6 +2347,90 @@ html[data-theme='dark'] .hero-center-name .line-inner {
 }
 
 /* ==========================================================================
+   SCROLL-DRIVEN TIDAL WASH TRANSITION OVERLAY (MOTION 3)
+   ========================================================================== */
+.tidal-interlude {
+  height: 26vh;
+  min-height: 8rem;
+  max-height: 15rem;
+  pointer-events: none;
+  position: relative;
+}
+
+@media (min-width: 1024px) {
+  .tidal-interlude {
+    height: 36vh;
+    min-height: 11rem;
+    max-height: 20rem;
+  }
+}
+
+.tidal-wash-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 65;
+  pointer-events: none;
+}
+
+.tidal-wash-canvas.is-opening {
+  z-index: 121;
+}
+
+.tidal-chapter-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 66;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  text-align: center;
+  padding-inline: 1.5rem;
+  will-change: opacity, transform;
+}
+
+.tidal-chapter-overlay.is-pelagic {
+  color: #F0F9FF;
+}
+
+.tidal-chapter-overlay.is-seafoam {
+  color: #082F49;
+}
+
+.tidal-chapter-index {
+  font-size: 0.875rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  opacity: 0.9;
+}
+
+.tidal-chapter-overlay.is-pelagic .tidal-chapter-index {
+  color: #7DD3FC;
+}
+
+.tidal-chapter-overlay.is-seafoam .tidal-chapter-index {
+  color: #0277BD;
+}
+
+.tidal-chapter-title {
+  font-size: clamp(2rem, 6vw, 4.25rem);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+}
+
+.tidal-chapter-sub {
+  font-size: clamp(0.875rem, 1.4vw, 1.0625rem);
+  font-weight: 500;
+  opacity: 0.82;
+  max-width: 38ch;
+}
+
+/* ==========================================================================
    FLOATING OCEAN TOAST (transitions-dev .t-toast)
    ========================================================================== */
 .ocean-toast {
@@ -2383,6 +2466,14 @@ html[data-theme='dark'] .hero-center-name .line-inner {
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
+  }
+  .tidal-interlude {
+    height: 0;
+    min-height: 0;
+  }
+  .tidal-wash-canvas,
+  .tidal-chapter-overlay {
+    display: none;
   }
   .reveal-block,
   .line-inner,
