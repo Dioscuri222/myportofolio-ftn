@@ -91,6 +91,28 @@ const PROFILE = {
   linkedinLabel: 'linkedin.com/in/fasya-tri-nugroho-48743537a',
 };
 
+const WEB3FORMS_ENDPOINT = 'https://api.web3forms.com/submit';
+const WEB3FORMS_ACCESS_KEY =
+  import.meta.env.VITE_WEB3FORMS_ACCESS_KEY ||
+  'f09fe707-12ef-46b6-8230-13b8c084ef1d';
+const CONTACT_COOLDOWN_MS = 60_000;
+const CONTACT_COOLDOWN_KEY = 'portfolio-contact-cooldown-until';
+const MAX_NAME_LEN = 80;
+const MAX_EMAIL_LEN = 120;
+const MAX_MSG_LEN = 2000;
+
+function readRemainingCooldownSec(): number {
+  try {
+    const raw = localStorage.getItem(CONTACT_COOLDOWN_KEY);
+    if (!raw) return 0;
+    const until = Number(raw);
+    if (!Number.isFinite(until)) return 0;
+    return Math.max(0, Math.ceil((until - Date.now()) / 1000));
+  } catch {
+    return 0;
+  }
+}
+
 const PORTFOLIO_PROJECTS: ProjectItem[] = [
   {
     id: 'local-folio',
@@ -993,9 +1015,14 @@ export default function App() {
   const [senderName, setSenderName] = useState('');
   const [senderEmail, setSenderEmail] = useState('');
   const [senderMsg, setSenderMsg] = useState('');
+  const [botcheck, setBotcheck] = useState(false);
   const [formErrors, setFormErrors] = useState<FormErrors>({});
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [cooldownLeft, setCooldownLeft] = useState<number>(
+    readRemainingCooldownSec
+  );
   const [copiedEmail, setCopiedEmail] = useState(false);
 
   // Toast feedback state
@@ -1197,10 +1224,11 @@ export default function App() {
     };
   }, [loaderMounted, navOpen, contactOpen, activeProject, activeCredModal]);
 
-  // 5. Live 1-second Clock
+  // 5. Live 1-second Clock + Contact Cooldown Countdown
   useEffect(() => {
     const id = window.setInterval(() => {
       setClock(formatClock(new Date()));
+      setCooldownLeft(readRemainingCooldownSec());
     }, 1000);
     return () => window.clearInterval(id);
   }, []);
@@ -1212,6 +1240,8 @@ export default function App() {
       setSubmitted(false);
       setSubmitting(false);
       setFormErrors({});
+      setSubmitError(null);
+      setBotcheck(false);
       setSenderName('');
       setSenderEmail('');
       setSenderMsg('');
@@ -1288,23 +1318,51 @@ export default function App() {
   const handleOpenContact = (presetScope?: InquiryScope) => {
     if (presetScope) setScope(presetScope);
     setFormErrors({});
+    setSubmitError(null);
     setContactOpen(true);
   };
 
-  const handleContactSubmit = (e: FormEvent) => {
+  const handleContactSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (submitting) return;
 
-    const nextErrors: FormErrors = {};
-    if (!senderName.trim()) {
-      nextErrors.name = 'Please enter your name.';
+    // Honeypot early-exit: drop automated bot submissions before touching the API
+    if (botcheck) {
+      setSubmitted(true);
+      return;
     }
-    if (!senderEmail.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(senderEmail)) {
+
+    const remaining = readRemainingCooldownSec();
+    if (remaining > 0) {
+      setCooldownLeft(remaining);
+      setSubmitError(
+        `Please wait ${remaining}s before sending another inquiry.`
+      );
+      return;
+    }
+
+    const safeName = senderName.replace(/[\r\n]+/g, ' ').trim();
+    const safeEmail = senderEmail.trim();
+    const safeMsg = senderMsg.trim();
+
+    const nextErrors: FormErrors = {};
+    if (!safeName) {
+      nextErrors.name = 'Please enter your name.';
+    } else if (safeName.length > MAX_NAME_LEN) {
+      nextErrors.name = `Name must be ${MAX_NAME_LEN} characters or fewer.`;
+    }
+    if (
+      !safeEmail ||
+      safeEmail.length > MAX_EMAIL_LEN ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(safeEmail)
+    ) {
       nextErrors.email = 'Please enter a valid email address.';
     }
-    if (senderMsg.trim().length < 8) {
+    if (safeMsg.length < 8) {
       nextErrors.message =
         'Please share at least a brief note about the project or role.';
+    } else if (safeMsg.length > MAX_MSG_LEN) {
+      nextErrors.message = `Message must be ${MAX_MSG_LEN} characters or fewer.`;
     }
 
     if (Object.keys(nextErrors).length > 0) {
@@ -1313,11 +1371,62 @@ export default function App() {
     }
 
     setFormErrors({});
+    setSubmitError(null);
     setSubmitting(true);
-    window.setTimeout(() => {
-      setSubmitting(false);
+
+    try {
+      const response = await fetch(WEB3FORMS_ENDPOINT, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
+        body: JSON.stringify({
+          access_key: WEB3FORMS_ACCESS_KEY,
+          subject: `[Work · Portfolio] [${scope}] ${safeName}`,
+          from_name: 'Portfolio Inquiry · Fasya.T.N',
+          name: safeName,
+          email: safeEmail,
+          topic: scope,
+          message: safeMsg,
+          botcheck: '',
+        }),
+      });
+
+      const data = (await response.json().catch(() => ({}))) as {
+        success?: boolean;
+        message?: string;
+      };
+
+      if (!response.ok || !data.success) {
+        throw new Error(
+          data.message ||
+            'Could not deliver your message automatically right now.'
+        );
+      }
+
+      try {
+        localStorage.setItem(
+          CONTACT_COOLDOWN_KEY,
+          String(Date.now() + CONTACT_COOLDOWN_MS)
+        );
+      } catch {
+        // Ignore storage errors in restricted browsing modes
+      }
+      setCooldownLeft(Math.ceil(CONTACT_COOLDOWN_MS / 1000));
       setSubmitted(true);
-    }, 320);
+      showToast('Message delivered to Fasya');
+    } catch (err) {
+      const fallbackMsg =
+        err instanceof Error && err.message
+          ? err.message
+          : 'Could not deliver your message automatically right now.';
+      setSubmitError(
+        `${fallbackMsg} You can retry or send directly via your email app.`
+      );
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const handleCopyEmail = () => {
@@ -1335,8 +1444,9 @@ export default function App() {
   };
 
   const buildMailtoHref = () => {
+    const safeName = senderName.replace(/[\r\n]+/g, ' ').trim();
     const subject = encodeURIComponent(
-      `[${scope}] ${senderName.trim() || 'Collaboration Inquiry'}`
+      `[Work · Portfolio] [${scope}] ${safeName || 'Collaboration Inquiry'}`
     );
     const body = encodeURIComponent(
       [
@@ -2259,6 +2369,16 @@ export default function App() {
                   onSubmit={handleContactSubmit}
                   noValidate
                 >
+                  <input
+                    type="checkbox"
+                    name="botcheck"
+                    checked={botcheck}
+                    onChange={(e) => setBotcheck(e.target.checked)}
+                    className="sr-only"
+                    tabIndex={-1}
+                    aria-hidden="true"
+                  />
+
                   <div>
                     <span className="field-caption">Topic</span>
                     <div style={{ marginTop: '0.45rem' }}>
@@ -2279,6 +2399,7 @@ export default function App() {
                     <input
                       type="text"
                       required
+                      maxLength={MAX_NAME_LEN}
                       aria-invalid={Boolean(formErrors.name)}
                       className="field-input"
                       placeholder="Your Name"
@@ -2302,6 +2423,7 @@ export default function App() {
                     <input
                       type="email"
                       required
+                      maxLength={MAX_EMAIL_LEN}
                       aria-invalid={Boolean(formErrors.email)}
                       className="field-input"
                       placeholder="email@example.com"
@@ -2330,6 +2452,7 @@ export default function App() {
                     <textarea
                       rows={4}
                       required
+                      maxLength={MAX_MSG_LEN}
                       aria-invalid={Boolean(formErrors.message)}
                       className="field-textarea"
                       placeholder="Share context about your team, system goals, or timeline."
@@ -2351,6 +2474,18 @@ export default function App() {
                     )}
                   </label>
 
+                  {submitError && (
+                    <div className="form-submit-error" role="alert">
+                      <p>{submitError}</p>
+                      <a
+                        href={buildMailtoHref()}
+                        className="modal-copy-btn"
+                      >
+                        Open in Email App instead
+                      </a>
+                    </div>
+                  )}
+
                   <div className="modal-form-footer">
                     <button
                       type="button"
@@ -2365,9 +2500,13 @@ export default function App() {
                     <button
                       type="submit"
                       className="action-btn is-primary"
-                      disabled={submitting}
+                      disabled={submitting || cooldownLeft > 0}
                     >
-                      {submitting ? 'Preparing message...' : 'Prepare inquiry'}
+                      {submitting
+                        ? 'Sending message...'
+                        : cooldownLeft > 0
+                        ? `Wait ${cooldownLeft}s`
+                        : 'Send message'}
                     </button>
                   </div>
                 </form>
@@ -2377,24 +2516,30 @@ export default function App() {
                 <div className="modal-success-badge">
                   <CalibratedSuccessCheck />
                 </div>
-                <h2 className="modal-title">Message prepared</h2>
-                <p className="modal-note" style={{ maxWidth: '34ch' }}>
-                  Your draft is ready. Open it directly in your email client to
-                  send to {PROFILE.email}.
+                <h2 className="modal-title">Message sent</h2>
+                <p className="modal-note" style={{ maxWidth: '36ch' }}>
+                  Thanks for reaching out. Your inquiry has been delivered
+                  directly to {PROFILE.email} under the Work · Portfolio
+                  category.
                 </p>
                 <div className="lightbox-actions">
-                  <a href={buildMailtoHref()} className="action-btn is-coral">
-                    <span>Open in Email App</span>
-                    <span className="action-btn-icon dir-up-right">
-                      <ArrowUpRightIcon />
-                    </span>
-                  </a>
+                  <button
+                    type="button"
+                    className="action-btn is-primary"
+                    onClick={handleCloseContact}
+                  >
+                    Done
+                  </button>
                   <button
                     type="button"
                     className="action-btn is-outline"
-                    onClick={handleCloseContact}
+                    onClick={() => {
+                      setSubmitted(false);
+                      setSubmitError(null);
+                      setSenderMsg('');
+                    }}
                   >
-                    Close
+                    Send another message
                   </button>
                 </div>
               </div>

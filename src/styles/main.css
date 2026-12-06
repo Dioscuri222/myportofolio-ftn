@@ -2244,6 +2244,18 @@ html[data-theme='dark'] .hero-center-name .line-inner {
   color: var(--coral);
 }
 
+.form-submit-error {
+  border-radius: var(--radius-control);
+  border: 1px solid var(--coral);
+  background: var(--coral-soft);
+  padding: 0.85rem 1rem;
+  font-size: 0.875rem;
+  color: var(--ink);
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
 .modal-form-footer {
   margin-top: 0.5rem;
   display: flex;
