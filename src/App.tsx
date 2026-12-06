@@ -1287,7 +1287,7 @@ export default function App() {
 
     const FILL_MS = 1500;
     const HOLD_MS = 500;
-    const EXIT_MS = 1500;
+    const EXIT_MS = 1000;
     const start = performance.now();
     let rafId = 0;
 
