@@ -195,16 +195,24 @@ export function initTidalWashCanvas(
   const uIsSeafoam = gl.getUniformLocation(prog, 'u_isSeafoam');
   const uIsDarkTheme = gl.getUniformLocation(prog, 'u_isDarkTheme');
 
+  // Bind static geometry & program once instead of every scroll frame
+  gl.useProgram(prog);
+  gl.enableVertexAttribArray(aPos);
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+  gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
+  gl.clearColor(0, 0, 0, 0);
+
   const start = performance.now();
   let lastWasCleared = false;
 
   const resize = () => {
-    const dpr = Math.min(window.devicePixelRatio || 1, 1.75);
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
     const w = Math.max(1, Math.floor(window.innerWidth * dpr));
     const h = Math.max(1, Math.floor(window.innerHeight * dpr));
     if (canvas.width !== w || canvas.height !== h) {
       canvas.width = w;
       canvas.height = h;
+      gl.viewport(0, 0, w, h);
     }
   };
 
@@ -214,8 +222,6 @@ export function initTidalWashCanvas(
   const renderState = (state: TidalWashState) => {
     if (state.progress <= 0.002 || state.progress >= 0.998) {
       if (!lastWasCleared) {
-        gl.viewport(0, 0, canvas.width, canvas.height);
-        gl.clearColor(0, 0, 0, 0);
         gl.clear(gl.COLOR_BUFFER_BIT);
         lastWasCleared = true;
       }
@@ -223,15 +229,7 @@ export function initTidalWashCanvas(
     }
 
     lastWasCleared = false;
-    resize();
-    gl.viewport(0, 0, canvas.width, canvas.height);
-    gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);
-
-    gl.useProgram(prog);
-    gl.enableVertexAttribArray(aPos);
-    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
-    gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
 
     gl.uniform1f(uProgress, state.progress);
     gl.uniform1f(uTime, (performance.now() - start) * 0.001);

@@ -13,6 +13,8 @@
   },
   "dependencies": {
     "@fontsource/space-grotesk": "^5.3.0",
+    "@hugeicons/core-free-icons": "^4.5.0",
+    "@hugeicons/react": "^1.1.11",
     "@types/three": "^0.187.0",
     "@vitejs/plugin-react": "^6.1.1",
     "gsap": "^3.12.7",

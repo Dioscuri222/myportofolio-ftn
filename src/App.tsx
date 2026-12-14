@@ -23,6 +23,7 @@ import {
   TidalWashController,
   TidalWashVariant,
 } from './webgl/tidalWashCanvas';
+import CardSwap, { Card, type CardSwapHandle } from './components/CardSwap';
 
 gsap.registerPlugin(ScrollTrigger);
 import imgLocalAi from './assets/images/project_local_ai_infra_1795188550548.jpg';
@@ -405,7 +406,7 @@ const STATS_LIST: StatItem[] = [
 const NAV_ITEMS = [
   { num: '01', label: 'Home', target: 'home', isContact: false },
   { num: '02', label: 'About', target: 'about', isContact: false },
-  { num: '03', label: 'Work', target: 'works', isContact: false },
+  { num: '03', label: 'Work', target: 'work', isContact: false },
   { num: '04', label: 'Certificates', target: 'credentials', isContact: false },
   { num: '05', label: 'Services', target: 'services', isContact: false },
   { num: '06', label: 'Contact', target: 'contact', isContact: true },
@@ -1010,6 +1011,9 @@ export default function App() {
 
   const [credCategory, setCredCategory] = useState<CredentialCategory>('tech');
   const [activeProject, setActiveProject] = useState<ProjectItem | null>(null);
+  const [activeWorkIndex, setActiveWorkIndex] = useState(0);
+  const [workPaused, setWorkPaused] = useState(false);
+  const workDeckRef = useRef<CardSwapHandle | null>(null);
   const [lastProject, setLastProject] = useState<ProjectItem | null>(null);
   const [activeCredModal, setActiveCredModal] = useState<CredentialItem | null>(
     null
@@ -2004,9 +2008,9 @@ export default function App() {
         </section>
 
         {/* ===================================================================
-            SECTION 4: SELECTED WORK (#works)
+            SECTION 4: SELECTED WORK (#work)
            =================================================================== */}
-        <section id="works" className="works-section">
+        <section id="work" className="works-section">
           <div className="shell">
             <div className="section-center-head">
               <div>
@@ -2030,49 +2034,69 @@ export default function App() {
               </p>
             </div>
 
-            <ul className="works-grid">
-              {PORTFOLIO_PROJECTS.map((project, idx) => (
-                <li key={project.id}>
-                  <RevealBlock y={14} delay={Math.min(idx * 40, 160)}>
-                    <button
-                      type="button"
-                      className="work-card"
-                      onClick={() => setActiveProject(project)}
+            {(() => {
+              const project = PORTFOLIO_PROJECTS[activeWorkIndex] ?? PORTFOLIO_PROJECTS[0];
+              return (
+                <div className="works-showcase">
+                  <div className="work-spotlight" aria-live="polite">
+                    <div className="work-counter tabular-nums"><span>{project.index}</span><span aria-hidden="true"> / </span><span>{String(PORTFOLIO_PROJECTS.length).padStart(2, '0')}</span></div>
+                    <p className="work-category">{project.category} <span aria-hidden="true">·</span> {project.year}</p>
+                    <h3 className="work-spotlight-title">{project.title}</h3>
+                    <p className="work-spotlight-summary">{project.summary}</p>
+                    <ul className="work-tech-list" aria-label="Technology stack">
+                      {project.stack.map((tech) => <li key={tech}>{tech}</li>)}
+                    </ul>
+                    <div className="work-action-row">
+                      {project.demoUrl && <a className="work-action work-action-primary" href={project.demoUrl} target="_blank" rel="noreferrer">Live Demo <ArrowUpRightIcon /></a>}
+                      {project.repoUrl && <a className="work-action" href={project.repoUrl} target="_blank" rel="noreferrer">GitHub <ArrowUpRightIcon /></a>}
+                      <button className="work-action" type="button" onClick={() => setActiveProject(project)}>View Details</button>
+                    </div>
+                    <div className="work-deck-controls" aria-label="Project deck controls">
+                      <button type="button" className="work-control" onClick={() => workDeckRef.current?.prev()} aria-label="Previous project">Prev</button>
+                      <button type="button" className="work-control work-pause-control" onClick={() => setWorkPaused((paused) => !paused)} aria-pressed={workPaused}>{workPaused ? 'Auto' : 'Pause'}</button>
+                      <button type="button" className="work-control" onClick={() => workDeckRef.current?.next()} aria-label="Next project">Next</button>
+                    </div>
+                    <div className="work-selectors" role="group" aria-label="Choose a project">
+                      {PORTFOLIO_PROJECTS.map((item, index) => (
+                        <button key={item.id} type="button" className={'work-selector' + (index === activeWorkIndex ? ' is-active' : '')} onClick={() => workDeckRef.current?.goTo(index)} aria-label={'Show project ' + item.index + ': ' + item.title} aria-current={index === activeWorkIndex ? 'true' : undefined}><span>{item.index}</span></button>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="work-deck-column">
+                    <CardSwap
+                      ref={workDeckRef}
+                      className="work-card-swap"
+                      width={440}
+                      height={330}
+                      cardDistance={64}
+                      verticalDistance={66}
+                      depth={95}
+                      skewAmount={6}
+                      visibleCards={4}
+                      hoverSpread={0.18}
+                      delay={4500}
+                      autoplay={!workPaused}
+                      pauseOnHover
+                      draggable
+                      theme={theme}
+                      onChange={setActiveWorkIndex}
+                      onCardClick={(index) => setActiveProject(PORTFOLIO_PROJECTS[index])}
                     >
-                      <img
-                        src={project.image}
-                        alt={project.title}
-                        className="work-card-bg"
-                        referrerPolicy="no-referrer"
-                      />
-                      <div className="work-card-scrim" aria-hidden="true" />
-
-                      <div className="work-card-top">
-                        <span className="tabular-nums">
-                          {project.index} · {project.category} · {project.year}
-                        </span>
-                        <span className="work-card-badge" aria-hidden="true">
-                          <ArrowUpRightIcon />
-                        </span>
-                      </div>
-
-                      <div className="work-card-bottom">
-                        <h3 className="work-card-title">{project.title}</h3>
-                        <p className="work-card-desc">{project.summary}</p>
-                        <div className="work-card-meta">
-                          {project.stack.map((tech, sIdx) => (
-                            <span key={tech}>
-                              {tech}
-                              {sIdx < project.stack.length - 1 ? ' · ' : ''}
-                            </span>
-                          ))}
-                        </div>
-                      </div>
-                    </button>
-                  </RevealBlock>
-                </li>
-              ))}
-            </ul>
+                      {PORTFOLIO_PROJECTS.map((item) => (
+                        <Card key={item.id}>
+                          <article className="deck-project-card">
+                            <div className="deck-project-top"><span className="deck-project-index">{item.index}</span><span className="deck-project-category">{item.category} <span aria-hidden="true">·</span> {item.year}</span><span className="deck-project-beacon" aria-hidden="true" /></div>
+                            <div className="deck-project-media"><img src={item.image} alt={item.title} decoding="async" draggable={false} /></div>
+                            <div className="deck-project-caption"><strong>{item.title}</strong><span>{item.demoUrl ? 'Click to inspect · Live Demo' : 'Click to inspect project'}</span></div>
+                          </article>
+                        </Card>
+                      ))}
+                    </CardSwap>
+                    <p className="deck-hint">Drag front card to swap · Click any card to inspect</p>
+                  </div>
+                </div>
+              );
+            })()}
           </div>
         </section>
 
@@ -2376,7 +2400,7 @@ export default function App() {
                   <button
                     type="button"
                     className="animated-link"
-                    onClick={() => scrollToSection('works')}
+                    onClick={() => scrollToSection('work')}
                   >
                     Selected Work
                   </button>

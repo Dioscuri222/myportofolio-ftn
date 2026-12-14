@@ -181,6 +181,12 @@ export function initHeroCanvas(
   const uRes = gl.getUniformLocation(prog, 'u_res');
   const uDark = gl.getUniformLocation(prog, 'u_dark');
 
+  // Bind static geometry & program once instead of every frame
+  gl.useProgram(prog);
+  gl.enableVertexAttribArray(aPos);
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+  gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
+
   let mouseX = 0.5;
   let mouseY = 0.5;
   let targetX = 0.5;
@@ -190,6 +196,9 @@ export function initHeroCanvas(
   let currentDark = initialTheme === 'dark' ? 1 : 0;
   let targetDark = currentDark;
   let rafId = 0;
+  let isInViewport = true;
+  let isTabVisible = !document.hidden;
+  let cachedRect = canvas.getBoundingClientRect();
 
   const prefersReduced = window.matchMedia(
     '(prefers-reduced-motion: reduce)'
@@ -198,17 +207,18 @@ export function initHeroCanvas(
 
   const resize = () => {
     if (!canvas) return;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const w = Math.max(1, Math.floor(canvas.clientWidth * dpr));
-    const h = Math.max(1, Math.floor(canvas.clientHeight * dpr));
+    cachedRect = canvas.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    const w = Math.max(1, Math.floor(cachedRect.width * dpr));
+    const h = Math.max(1, Math.floor(cachedRect.height * dpr));
     if (canvas.width !== w || canvas.height !== h) {
       canvas.width = w;
       canvas.height = h;
+      gl.viewport(0, 0, w, h);
     }
   };
 
   const drawFrame = (now: number) => {
-    resize();
     prevX = mouseX;
     prevY = mouseY;
     mouseX += (targetX - mouseX) * 0.085;
@@ -227,12 +237,6 @@ export function initHeroCanvas(
     const velY = mouseY - prevY;
     const t = prefersReduced ? 1.4 : (now - start) * 0.001;
 
-    gl.viewport(0, 0, canvas.width, canvas.height);
-    gl.useProgram(prog);
-    gl.enableVertexAttribArray(aPos);
-    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
-    gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
-
     gl.uniform1f(uTime, t);
     gl.uniform2f(uMouse, mouseX, mouseY);
     gl.uniform2f(uVel, velX, velY);
@@ -243,46 +247,95 @@ export function initHeroCanvas(
   };
 
   const render = (now: number) => {
+    rafId = 0;
+    if (!isInViewport || !isTabVisible) return;
     drawFrame(now);
     if (!prefersReduced) {
       rafId = requestAnimationFrame(render);
     }
   };
 
+  const startLoop = () => {
+    if (prefersReduced || rafId !== 0 || !isInViewport || !isTabVisible) return;
+    rafId = requestAnimationFrame(render);
+  };
+
+  const stopLoop = () => {
+    if (rafId !== 0) {
+      cancelAnimationFrame(rafId);
+      rafId = 0;
+    }
+  };
+
   const onPointerMove = (e: PointerEvent) => {
-    const rect = canvas.getBoundingClientRect();
-    if (!rect.width || !rect.height) return;
-    targetX = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+    if (!isInViewport || !cachedRect.width || !cachedRect.height) return;
+    targetX = Math.max(0, Math.min(1, (e.clientX - cachedRect.left) / cachedRect.width));
     targetY = Math.max(
       0,
-      Math.min(1, 1.0 - (e.clientY - rect.top) / rect.height)
+      Math.min(1, 1.0 - (e.clientY - cachedRect.top) / cachedRect.height)
     );
   };
 
   const onResize = () => {
+    resize();
     if (prefersReduced) {
       drawFrame(performance.now());
-    } else {
-      resize();
     }
   };
 
+  const onVisibilityChange = () => {
+    isTabVisible = !document.hidden;
+    if (isTabVisible && isInViewport) {
+      startLoop();
+    } else {
+      stopLoop();
+    }
+  };
+
+  const io = new IntersectionObserver(
+    (entries) => {
+      const visible = entries.some((entry) => entry.isIntersecting);
+      isInViewport = visible;
+      if (visible && isTabVisible) {
+        cachedRect = canvas.getBoundingClientRect();
+        if (prefersReduced) {
+          drawFrame(performance.now());
+        } else {
+          startLoop();
+        }
+      } else {
+        stopLoop();
+      }
+    },
+    { rootMargin: '120px 0px' }
+  );
+  io.observe(canvas);
+
   window.addEventListener('pointermove', onPointerMove, { passive: true });
   window.addEventListener('resize', onResize, { passive: true });
+  document.addEventListener('visibilitychange', onVisibilityChange);
   resize();
-  rafId = requestAnimationFrame(render);
+  if (prefersReduced) {
+    drawFrame(performance.now());
+  } else {
+    startLoop();
+  }
 
   return {
     setTheme(theme: OceanTheme) {
       targetDark = theme === 'dark' ? 1 : 0;
       if (prefersReduced) {
         drawFrame(performance.now());
+      } else if (isInViewport && isTabVisible) {
+        startLoop();
       }
     },
     destroy() {
-      cancelAnimationFrame(rafId);
+      stopLoop();
+      io.disconnect();
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('resize', onResize);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
       gl.deleteBuffer(buf);
       gl.deleteShader(vs);
       gl.deleteShader(fs);
