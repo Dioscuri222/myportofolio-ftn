@@ -2,41 +2,185 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { RefObject } from 'react';
 import type { OceanTheme } from '../webgl/heroCanvas';
+import {
+  NUM_BONES,
+  SPINE_SPAN,
+  Y_HEAD,
+  Y_TAIL_BASE,
+  clamp,
+  computeMobuliformStroke,
+  createBishopFrame,
+  curlNoise2D,
+  damp,
+  evaluateMobuliformFin,
+  sampleCentripetalCatmullRom,
+  sampleSpine,
+  stepMantaSpine,
+  stepSpring,
+  transportBishopFrame,
+  wrapAngle,
+  type BishopFrame,
+  type SpineBone,
+  type SpringState,
+  type Vec3,
+} from './mantaKinematics';
 
 interface HeroMantaOverlayProps {
   theme: OceanTheme;
   heroRef: RefObject<HTMLElement | null>;
 }
 
-interface SpineBone {
-  x: number;
-  y: number;
-  tx: number;
-  ty: number;
-  rx: number;
-  ry: number;
+interface MantaPalette {
+  name: string;
+  // Light mode (Shallows)
+  lightCore: string;
+  lightMid: string;
+  lightEdge: string;
+  lightRim: string;
+  lightGlow: string;
+  lightHighlight: string;
+  // Dark mode (Abyss)
+  darkCore: string;
+  darkMid: string;
+  darkEdge: string;
+  darkRim: string;
+  darkGlow: string;
+  darkHighlight: string;
+}
+
+const MANTA_PALETTES: MantaPalette[] = [
+  {
+    name: 'ice-cyan',
+    lightCore: '62, 144, 194',
+    lightMid: '92, 182, 224',
+    lightEdge: '142, 214, 245',
+    lightRim: '14, 132, 202',
+    lightGlow: '56, 189, 248',
+    lightHighlight: '235, 252, 255',
+    darkCore: '4, 18, 30',
+    darkMid: '10, 38, 62',
+    darkEdge: '34, 128, 182',
+    darkRim: '176, 238, 255',
+    darkGlow: '56, 189, 248',
+    darkHighlight: '218, 247, 255',
+  },
+  {
+    name: 'coral-red',
+    lightCore: '198, 72, 68',
+    lightMid: '226, 108, 96',
+    lightEdge: '246, 162, 146',
+    lightRim: '176, 48, 48',
+    lightGlow: '244, 96, 86',
+    lightHighlight: '255, 238, 234',
+    darkCore: '42, 12, 16',
+    darkMid: '92, 24, 30',
+    darkEdge: '196, 72, 74',
+    darkRim: '255, 178, 168',
+    darkGlow: '248, 104, 92',
+    darkHighlight: '255, 222, 214',
+  },
+  {
+    name: 'amber-gold',
+    lightCore: '194, 138, 32',
+    lightMid: '224, 172, 58',
+    lightEdge: '245, 208, 114',
+    lightRim: '168, 108, 16',
+    lightGlow: '245, 178, 46',
+    lightHighlight: '255, 248, 224',
+    darkCore: '38, 24, 6',
+    darkMid: '84, 52, 14',
+    darkEdge: '188, 126, 32',
+    darkRim: '255, 220, 136',
+    darkGlow: '250, 184, 56',
+    darkHighlight: '255, 240, 196',
+  },
+  {
+    name: 'seafoam-emerald',
+    lightCore: '36, 152, 122',
+    lightMid: '64, 186, 152',
+    lightEdge: '124, 222, 194',
+    lightRim: '18, 124, 96',
+    lightGlow: '48, 204, 162',
+    lightHighlight: '230, 255, 246',
+    darkCore: '6, 28, 22',
+    darkMid: '14, 64, 52',
+    darkEdge: '36, 154, 122',
+    darkRim: '146, 245, 214',
+    darkGlow: '52, 211, 153',
+    darkHighlight: '208, 252, 236',
+  },
+  {
+    name: 'amethyst-violet',
+    lightCore: '116, 86, 196',
+    lightMid: '148, 118, 224',
+    lightEdge: '190, 166, 246',
+    lightRim: '92, 62, 172',
+    lightGlow: '146, 112, 244',
+    lightHighlight: '244, 238, 255',
+    darkCore: '20, 12, 38',
+    darkMid: '48, 28, 86',
+    darkEdge: '124, 86, 208',
+    darkRim: '208, 186, 255',
+    darkGlow: '167, 139, 250',
+    darkHighlight: '234, 222, 255',
+  },
+  {
+    name: 'sakura-rose',
+    lightCore: '196, 82, 138',
+    lightMid: '226, 118, 172',
+    lightEdge: '246, 172, 208',
+    lightRim: '168, 52, 112',
+    lightGlow: '238, 108, 168',
+    lightHighlight: '255, 236, 246',
+    darkCore: '38, 10, 26',
+    darkMid: '84, 24, 58',
+    darkEdge: '190, 74, 136',
+    darkRim: '255, 186, 222',
+    darkGlow: '244, 114, 182',
+    darkHighlight: '255, 224, 240',
+  },
+];
+
+function pickDistinctPalettes(count: number): MantaPalette[] {
+  const pool = [...MANTA_PALETTES];
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    const tmp = pool[i];
+    pool[i] = pool[j];
+    pool[j] = tmp;
+  }
+  return pool.slice(0, count);
 }
 
 interface MantaRay {
   x: number;
   y: number;
+  z: number;
   heading: number;
   cruiseSpeed: number;
   baseRadius: number;
   flapSpeed: number;
   flapPhase: number;
-  homeX: number;
-  homeY: number;
-  orbitAmpX: number;
-  orbitAmpY: number;
-  orbitFreqX: number;
-  orbitFreqY: number;
-  orbitPhase: number;
+  splineU: number;
+  splineRate: number;
+  waypoints: Vec3[];
+  wanderAngle: number;
   depthTone: number;
+  palette: MantaPalette;
   turnRate: number;
   speed: number;
   bank: number;
+  pitch: number;
+  depthScale: number;
+  leftAmp: number;
+  rightAmp: number;
   evadeIntensity: number;
+  frame: BishopFrame;
+  bankSpring: SpringState;
+  pitchSpring: SpringState;
+  depthSpring: SpringState;
+  leftAmpSpring: SpringState;
+  rightAmpSpring: SpringState;
   spine: SpineBone[];
 }
 
@@ -59,16 +203,10 @@ interface MicroSpeckle {
   alpha: number;
 }
 
-const Y_HEAD = -0.64;
-const Y_TAIL_BASE = 0.68;
-const Y_TAIL_END = 2.08;
-const SPINE_SPAN = Y_TAIL_END - Y_HEAD;
-const NUM_BONES = 38;
-
-// Tuned constants matching user-approved Prototype v5 settings
-const PULSE_PERIOD = 2.8;
-const MOTION_TRAIL = 0.72;
-const OCEAN_CURRENT = 0.45;
+// Tuned constants matching user-approved Prototype v5 settings (serene ocean pace)
+const PULSE_PERIOD = 3.8;
+const MOTION_TRAIL = 0.76;
+const OCEAN_CURRENT = 0.3;
 const REFRACTION_R = -32;
 const REFRACTION_G = -30;
 const REFRACTION_B = -28;
@@ -89,13 +227,6 @@ function rayTrailY(ax: number): number {
   const scallop = -0.135 * Math.sin(Math.pow(ax, 0.85) * Math.PI);
   const pelvicLobe = 0.055 * Math.exp(-Math.pow((ax - 0.13) / 0.075, 2));
   return base + scallop + pelvicLobe;
-}
-
-function wrapAngle(a: number): number {
-  let out = a;
-  while (out > Math.PI) out -= Math.PI * 2;
-  while (out < -Math.PI) out += Math.PI * 2;
-  return out;
 }
 
 function distanceLine(
@@ -403,130 +534,135 @@ export default function HeroMantaOverlay({
       });
     }
 
-    const createRay = (
-      cfg: Omit<MantaRay, 'turnRate' | 'speed' | 'bank' | 'evadeIntensity' | 'spine'>
-    ): MantaRay => {
+    const createRay = (cfg: {
+      x: number;
+      y: number;
+      heading: number;
+      cruiseSpeed: number;
+      baseRadius: number;
+      flapSpeed: number;
+      flapPhase: number;
+      splineU: number;
+      splineRate: number;
+      waypoints: Vec3[];
+      depthTone: number;
+      palette: MantaPalette;
+    }): MantaRay => {
       const spine: SpineBone[] = [];
-      const dx = -Math.cos(cfg.heading);
-      const dy = -Math.sin(cfg.heading);
+      const backAngle = wrapAngle(cfg.heading + Math.PI);
+      const dx = Math.cos(backAngle);
+      const dy = Math.sin(backAngle);
       const seg = (cfg.baseRadius * sizeMult * 0.88 * SPINE_SPAN) / (NUM_BONES - 1);
       for (let i = 0; i < NUM_BONES; i++) {
         spine.push({
           x: cfg.x + dx * i * seg,
           y: cfg.y + dy * i * seg,
+          z: 0,
           tx: Math.cos(cfg.heading),
           ty: Math.sin(cfg.heading),
           rx: -Math.sin(cfg.heading),
           ry: Math.cos(cfg.heading),
+          angle: backAngle,
+          angVel: 0,
         });
       }
       return {
         ...cfg,
+        z: 0,
+        wanderAngle: cfg.flapPhase,
         turnRate: 0,
         speed: cfg.cruiseSpeed,
         bank: 0,
+        pitch: 0,
+        depthScale: 1,
+        leftAmp: 1,
+        rightAmp: 1,
         evadeIntensity: 0,
+        frame: createBishopFrame(cfg.heading),
+        bankSpring: { value: 0, velocity: 0 },
+        pitchSpring: { value: 0, velocity: 0 },
+        depthSpring: { value: 0, velocity: 0 },
+        leftAmpSpring: { value: 1, velocity: 0 },
+        rightAmpSpring: { value: 1, velocity: 0 },
         spine,
       };
     };
 
-    // Each manta owns an independent patrol zone across the hero so they swim separately
+    // Pick 3 distinct random colors once per session (new trio on page refresh)
+    const sessionPalettes = pickDistinctPalettes(3);
+
+    // 3 independent centripetal Catmull-Rom 3D patrol loops (x, y normalized + z swoop/dive depth)
     const rays: MantaRay[] = [
       createRay({
         x: W * 0.24,
         y: H * 0.52,
         heading: -0.35,
-        cruiseSpeed: 74,
+        cruiseSpeed: 46,
         baseRadius: 268,
-        flapSpeed: 1.28,
+        flapSpeed: 1.18,
         flapPhase: 0.2,
-        homeX: 0.3,
-        homeY: 0.48,
-        orbitAmpX: 0.24,
-        orbitAmpY: 0.28,
-        orbitFreqX: 0.105,
-        orbitFreqY: 0.145,
-        orbitPhase: 0.4,
+        splineU: 0.08,
+        splineRate: 0.013,
+        waypoints: [
+          { x: 0.16, y: 0.56, z: 0.12 },
+          { x: 0.34, y: 0.24, z: 0.36 },
+          { x: 0.54, y: 0.42, z: -0.26 },
+          { x: 0.42, y: 0.74, z: -0.34 },
+          { x: 0.2, y: 0.78, z: 0.08 },
+          { x: 0.14, y: 0.36, z: 0.28 },
+        ],
         depthTone: 1.0,
+        palette: sessionPalettes[0],
       }),
       createRay({
         x: W * 0.78,
         y: H * 0.24,
         heading: 2.62,
-        cruiseSpeed: 64,
+        cruiseSpeed: 40,
         baseRadius: 204,
-        flapSpeed: 1.48,
+        flapSpeed: 1.32,
         flapPhase: 2.9,
-        homeX: 0.74,
-        homeY: 0.26,
-        orbitAmpX: 0.2,
-        orbitAmpY: 0.16,
-        orbitFreqX: 0.088,
-        orbitFreqY: 0.125,
-        orbitPhase: 3.1,
-        depthTone: 0.78,
+        splineU: 0.37,
+        splineRate: 0.011,
+        waypoints: [
+          { x: 0.84, y: 0.2, z: 0.24 },
+          { x: 0.62, y: 0.16, z: -0.28 },
+          { x: 0.52, y: 0.34, z: -0.18 },
+          { x: 0.74, y: 0.44, z: 0.32 },
+          { x: 0.88, y: 0.34, z: 0.1 },
+          { x: 0.78, y: 0.14, z: -0.14 },
+        ],
+        depthTone: 0.8,
+        palette: sessionPalettes[1],
       }),
       createRay({
         x: W * 0.68,
         y: H * 0.79,
         heading: -2.42,
-        cruiseSpeed: 58,
+        cruiseSpeed: 36,
         baseRadius: 186,
-        flapSpeed: 1.12,
+        flapSpeed: 1.04,
         flapPhase: 4.8,
-        homeX: 0.64,
-        homeY: 0.76,
-        orbitAmpX: 0.25,
-        orbitAmpY: 0.15,
-        orbitFreqX: 0.072,
-        orbitFreqY: 0.112,
-        orbitPhase: 5.4,
-        depthTone: 0.7,
+        splineU: 0.68,
+        splineRate: 0.01,
+        waypoints: [
+          { x: 0.82, y: 0.82, z: -0.22 },
+          { x: 0.58, y: 0.86, z: 0.26 },
+          { x: 0.44, y: 0.66, z: 0.34 },
+          { x: 0.66, y: 0.6, z: -0.3 },
+          { x: 0.86, y: 0.68, z: -0.08 },
+          { x: 0.72, y: 0.88, z: 0.16 },
+        ],
+        depthTone: 0.72,
+        palette: sessionPalettes[2],
       }),
     ];
 
-    const sampleCurrent = (x: number, y: number, t: number) => ({
-      x:
-        (Math.sin(y * 0.0024 + t * 0.32) * 20 +
-          Math.cos((x + y) * 0.0014 - t * 0.18) * 9) *
-        OCEAN_CURRENT,
-      y:
-        (Math.cos(x * 0.0021 - t * 0.25) * 14 +
-          Math.sin((x - y) * 0.0016 + t * 0.21) * 7) *
-        OCEAN_CURRENT,
-    });
-
-    const strokeKinematics = (m: MantaRay, t: number) => {
-      const cycle =
-        ((t / PULSE_PERIOD) * (m.flapSpeed / 1.28) + m.flapPhase / (Math.PI * 2)) %
-        1;
-      const c = cycle < 0 ? cycle + 1 : cycle;
-      const jetPulse =
-        c < 0.38 ? Math.pow(Math.sin((c / 0.38) * Math.PI), 1.65) : 0;
-      const flap =
-        c < 0.42
-          ? (c / 0.42) * Math.PI
-          : Math.PI + ((c - 0.42) / 0.58) * Math.PI;
-      return { flap, jetPulse };
-    };
-
-    const sampleSpine = (spine: SpineBone[], u: number) => {
-      const clamped = Math.max(0, Math.min(1, u));
-      const f = clamped * (NUM_BONES - 1);
-      const i0 = Math.min(NUM_BONES - 2, Math.max(0, Math.floor(f)));
-      const frac = f - i0;
-      const b0 = spine[i0];
-      const b1 = spine[i0 + 1];
-      const rx = b0.rx + (b1.rx - b0.rx) * frac;
-      const ry = b0.ry + (b1.ry - b0.ry) * frac;
-      const rl = Math.hypot(rx, ry) || 1;
+    const sampleCurrent = (x: number, y: number, t: number) => {
+      const c = curlNoise2D(x * 0.0016, y * 0.0016, t);
       return {
-        x: b0.x + (b1.x - b0.x) * frac,
-        y: b0.y + (b1.y - b0.y) * frac,
-        rx: rx / rl,
-        ry: ry / rl,
-        tx: b0.tx + (b1.tx - b0.tx) * frac,
-        ty: b0.ty + (b1.ty - b0.ty) * frac,
+        x: c.x * 26 * OCEAN_CURRENT,
+        y: c.y * 26 * OCEAN_CURRENT,
       };
     };
 
@@ -536,37 +672,19 @@ export default function HeroMantaOverlay({
       y: number,
       flap: number,
       scalePx: number
-    ) => {
-      const ax = Math.abs(x);
-      const u = (y - Y_HEAD) / SPINE_SPAN;
-      const bone = sampleSpine(m.spine, u);
-
-      const amp = Math.pow(ax, 1.48) * 0.36;
-      const phase = flap - y * 2.0 - ax * 1.95;
-      const lz = amp * Math.sin(phase);
-
-      const latX = x * (1 - Math.abs(lz) * 0.16);
-      const sweepShift = Math.abs(lz) * 0.065 * ax;
-
-      const cosB = Math.cos(m.bank);
-      const sinB = Math.sin(m.bank);
-      const rolledLat = latX * cosB + lz * sinB;
-      const rolledZ = -latX * sinB + lz * cosB;
-      const persp = 4.2 / (4.2 - rolledZ);
-
-      // Stay purely in the manta's body frame (no global -Y shear so it never looks skewed)
-      const sx =
-        bone.x +
-        bone.rx * (rolledLat * scalePx * persp) -
-        bone.tx * (sweepShift * scalePx);
-      const sy =
-        bone.y +
-        bone.ry * (rolledLat * scalePx * persp) -
-        bone.ty * (sweepShift * scalePx);
-
-      const slope = Math.cos(phase) * ax;
-      return { sx, sy, z: rolledZ, persp, slope };
-    };
+    ) =>
+      evaluateMobuliformFin(
+        m.spine,
+        x,
+        y,
+        flap,
+        m.leftAmp,
+        m.rightAmp,
+        m.bank,
+        m.pitch,
+        m.depthScale,
+        scalePx
+      );
 
     const pointer = {
       x: -9999,
@@ -588,37 +706,47 @@ export default function HeroMantaOverlay({
       scalePx: number
     ) => {
       const head = m.spine[0];
-      const bodyCenter = m.spine[9];
-      const targetX =
-        W * (m.homeX + m.orbitAmpX * Math.sin(t * m.orbitFreqX + m.orbitPhase));
-      const targetY =
-        H *
-        (m.homeY +
-          m.orbitAmpY * Math.sin(t * m.orbitFreqY + m.orbitPhase * 1.32));
+      const bodyCenter = m.spine[10];
 
+      // 1. Advance centripetal Catmull-Rom 3D patrol target + slow organic drift
+      m.splineU = (m.splineU + m.splineRate * dt) % 1;
+      const splinePt = sampleCentripetalCatmullRom(m.waypoints, m.splineU);
+      const driftX = Math.sin(t * 0.13 + rayIndex * 2.1) * W * 0.045;
+      const driftY = Math.cos(t * 0.11 + rayIndex * 1.7) * H * 0.045;
+      const targetX = splinePt.x * W + driftX;
+      const targetY = splinePt.y * H + driftY;
+      const targetDepthZ =
+        splinePt.z + Math.sin(t * 0.34 + m.flapPhase) * 0.14;
+
+      // 2. Spline seek + divergence-free curl-noise perturbation + Reynolds wander
       let desiredX = targetX - head.x;
       let desiredY = targetY - head.y;
       const dLen = Math.hypot(desiredX, desiredY) || 1;
       desiredX /= dLen;
       desiredY /= dLen;
 
-      // Smooth ray-to-ray separation so mantas never stack or follow in a train
+      const curl = curlNoise2D(head.x * 0.0022 + rayIndex * 3.1, head.y * 0.0022, t * 0.85);
+      m.wanderAngle += (curl.x - curl.y) * dt * 0.65;
+      desiredX += curl.x * 0.34 + Math.cos(m.wanderAngle) * 0.14;
+      desiredY += curl.y * 0.34 + Math.sin(m.wanderAngle) * 0.14;
+
+      // 3. Smooth ray-to-ray separation so mantas never stack or follow in a train
       for (let j = 0; j < rays.length; j++) {
         if (j === rayIndex) continue;
         const other = rays[j];
-        const otherCenter = other.spine[9];
+        const otherCenter = other.spine[10];
         const sx = bodyCenter.x - otherCenter.x;
         const sy = bodyCenter.y - otherCenter.y;
         const sDist = Math.hypot(sx, sy);
-        const sepRadius = (m.baseRadius + other.baseRadius) * sizeMult * 0.92;
+        const sepRadius = (m.baseRadius + other.baseRadius) * sizeMult * 0.94;
         if (sDist < sepRadius && sDist > 1) {
           const sw = Math.pow((sepRadius - sDist) / sepRadius, 1.35);
-          desiredX += (sx / sDist) * sw * 2.4;
-          desiredY += (sy / sDist) * sw * 2.4;
+          desiredX += (sx / sDist) * sw * 2.6;
+          desiredY += (sy / sDist) * sw * 2.6;
         }
       }
 
-      // Responsive pointer evasion checking both head and body center
+      // 4. Responsive pointer evasion (checks both head and body center) -> banked escape surge
       let boost = 0;
       let evadeTarget = 0;
       if (pointer.active) {
@@ -635,125 +763,109 @@ export default function HeroMantaOverlay({
         const dx = useHead ? dxHead : dxBody;
         const dy = useHead ? dyHead : dyBody;
 
-        const evadeRadius = Math.max(280, m.baseRadius * sizeMult * 0.95);
+        const evadeRadius = Math.max(280, m.baseRadius * sizeMult * 0.96);
         if (dist < evadeRadius && dist > 1) {
           const w = Math.pow((evadeRadius - dist) / evadeRadius, 1.15);
-          desiredX += (dx / dist) * w * 3.8;
-          desiredY += (dy / dist) * w * 3.8;
-          boost = w * 145;
+          desiredX += (dx / dist) * w * 3.9;
+          desiredY += (dy / dist) * w * 3.9;
+          boost = w * 115;
           evadeTarget = w;
         }
       }
-      m.evadeIntensity +=
-        (evadeTarget - m.evadeIntensity) * Math.min(1, dt * 6.0);
+      m.evadeIntensity = damp(m.evadeIntensity, evadeTarget, 5.5, dt);
 
+      // Soft viewport containment
       const padX = W * 0.1;
       const padY = H * 0.1;
-      if (head.x < padX) desiredX += ((padX - head.x) / padX) * 1.8;
-      if (head.x > W - padX) desiredX -= ((head.x - (W - padX)) / padX) * 1.8;
-      if (head.y < padY) desiredY += ((padY - head.y) / padY) * 1.8;
-      if (head.y > H - padY) desiredY -= ((head.y - (H - padY)) / padY) * 1.8;
+      if (head.x < padX) desiredX += ((padX - head.x) / padX) * 1.9;
+      if (head.x > W - padX) desiredX -= ((head.x - (W - padX)) / padX) * 1.9;
+      if (head.y < padY) desiredY += ((padY - head.y) / padY) * 1.9;
+      if (head.y > H - padY) desiredY -= ((head.y - (H - padY)) / padY) * 1.9;
 
+      // 5. Smooth heading & curvature-driven banked turn
       const targetHeading = Math.atan2(desiredY, desiredX);
       const angleErr = wrapAngle(targetHeading - m.heading);
 
-      const maxTurn = 0.98 + m.evadeIntensity * 1.65;
-      const turnGain = 1.45 + m.evadeIntensity * 1.4;
-      const desiredTurnRate = Math.max(
-        -maxTurn,
-        Math.min(maxTurn, angleErr * turnGain)
-      );
-      const turnLerp = 2.2 + m.evadeIntensity * 3.2;
-      m.turnRate += (desiredTurnRate - m.turnRate) * Math.min(1, dt * turnLerp);
+      const maxTurn = 0.68 + m.evadeIntensity * 1.45;
+      const turnGain = 1.15 + m.evadeIntensity * 1.35;
+      const desiredTurnRate = clamp(angleErr * turnGain, -maxTurn, maxTurn);
+      m.turnRate = damp(m.turnRate, desiredTurnRate, 2.6 + m.evadeIntensity * 3.4, dt);
       m.heading = wrapAngle(m.heading + m.turnRate * dt);
 
-      const { flap, jetPulse } = strokeKinematics(m, t);
+      // 6. Mobuliform propulsion & water drag
+      const { flap, jetPulse } = computeMobuliformStroke(
+        t,
+        PULSE_PERIOD,
+        m.flapSpeed,
+        m.flapPhase
+      );
       const flapBoost = 1 + m.evadeIntensity * 0.65;
       const jetAccel =
-        m.cruiseSpeed * 1.55 * (0.34 + 1.22 * jetPulse * flapBoost) +
-        boost * 2.1;
+        m.cruiseSpeed * 1.52 * (0.36 + 1.18 * jetPulse * flapBoost) +
+        boost * 2.15;
       const waterDrag = 1.32;
       m.speed = m.speed * Math.exp(-waterDrag * dt) + jetAccel * dt;
-      m.speed = Math.max(
-        m.cruiseSpeed * 0.45,
-        Math.min(m.cruiseSpeed * 2.35 + boost, m.speed)
+      m.speed = clamp(
+        m.cruiseSpeed * 0.48,
+        m.cruiseSpeed * 2.35 + boost,
+        m.speed
       );
 
+      // 7. 3D swoop/dive depth, pitch, curvature-driven bank, and Bishop parallel-transport frame
+      const prevZ = m.z;
+      m.z = stepSpring(m.depthSpring, targetDepthZ - m.evadeIntensity * 0.22, 1.35, 0.92, dt);
+      const dzDt = (m.z - prevZ) / Math.max(0.001, dt);
+      m.depthScale = 1 + m.z * 0.19; // gentle 3D perspective size shift during swoop/dive
+
+      const targetPitch = clamp(dzDt * 0.55, -0.34, 0.34);
+      m.pitch = stepSpring(m.pitchSpring, targetPitch, 2.8, 0.92, dt);
+
+      // Curvature kappa = |turnRate| / speed -> theta_bank = clamp(atan(k_b * v^2 * kappa), -max, max)
+      const speedNorm = m.speed / Math.max(1, m.cruiseSpeed);
+      const bankSigned = Math.atan(0.42 * speedNorm * m.turnRate);
+      const targetBank = clamp(bankSigned, -0.36, 0.36);
+      m.bank = stepSpring(m.bankSpring, targetBank, 3.2, 0.88, dt);
+
+      m.frame = transportBishopFrame(
+        m.frame,
+        Math.cos(m.heading) * Math.cos(m.pitch),
+        Math.sin(m.heading) * Math.cos(m.pitch),
+        Math.sin(m.pitch),
+        dt
+      );
+
+      // 8. Fish et al. (2018 JEB) differential outboard vs inboard wing amplitude during turns
+      const turnNorm = clamp(m.turnRate / 0.85, -1, 1);
+      // Turning right (+turnRate) => left wing is outboard (sweeps deeper up to ~1.58x)
+      const targetLeftAmp = clamp(
+        1.0 + turnNorm * 0.52 + m.evadeIntensity * 0.25,
+        0.72,
+        1.68
+      );
+      const targetRightAmp = clamp(
+        1.0 - turnNorm * 0.52 + m.evadeIntensity * 0.25,
+        0.72,
+        1.68
+      );
+      m.leftAmp = stepSpring(m.leftAmpSpring, targetLeftAmp, 4.4, 0.9, dt);
+      m.rightAmp = stepSpring(m.rightAmpSpring, targetRightAmp, 4.4, 0.9, dt);
+
+      // 9. Advance head in world space + solve second-order spring-damper spine & whip tail
       const curHead = sampleCurrent(head.x, head.y, t);
-      head.x += (Math.cos(m.heading) * m.speed + curHead.x) * dt;
-      head.y += (Math.sin(m.heading) * m.speed + curHead.y) * dt;
+      const nextHeadX = head.x + (Math.cos(m.heading) * m.speed + curHead.x) * dt;
+      const nextHeadY = head.y + (Math.sin(m.heading) * m.speed + curHead.y) * dt;
 
-      // Subtle roll bank so the silhouette never skews
-      const targetBank = Math.max(-0.24, Math.min(0.24, m.turnRate * 0.22));
-      m.bank += (targetBank - m.bank) * Math.min(1, dt * 2.6);
-
-      const segLen = (scalePx * SPINE_SPAN) / (NUM_BONES - 1);
-      for (let i = 1; i < NUM_BONES; i++) {
-        const prev = m.spine[i - 1];
-        const curr = m.spine[i];
-        const u = i / (NUM_BONES - 1);
-
-        if (u > 0.35) {
-          const curSeg = sampleCurrent(curr.x, curr.y, t);
-          const driftWeight = (u - 0.35) * 0.45;
-          curr.x += curSeg.x * driftWeight * dt;
-          curr.y += curSeg.y * driftWeight * dt;
-        }
-
-        let dx = curr.x - prev.x;
-        let dy = curr.y - prev.y;
-        const dist = Math.hypot(dx, dy) || 0.0001;
-        dx /= dist;
-        dy /= dist;
-
-        if (i >= 2) {
-          const pprev = m.spine[i - 2];
-          const pAng = Math.atan2(prev.y - pprev.y, prev.x - pprev.x);
-          let cAng = Math.atan2(dy, dx);
-          // Gently relax tail toward straight spine direction to avoid looping into a circle
-          const relax = u < 0.48 ? 0.0 : (u - 0.48) * 1.4;
-          if (relax > 0) {
-            cAng = wrapAngle(
-              cAng - wrapAngle(cAng - pAng) * Math.min(0.35, relax * dt)
-            );
-          }
-          // Rigid body disc, graceful flexible tail
-          const maxBend = u < 0.48 ? 0.024 : 0.068;
-          const diff = wrapAngle(cAng - pAng);
-          if (Math.abs(diff) > maxBend) {
-            cAng = pAng + Math.sign(diff) * maxBend;
-          }
-          dx = Math.cos(cAng);
-          dy = Math.sin(cAng);
-        }
-
-        if (u > 0.5) {
-          const tf = (u - 0.5) / 0.5;
-          const wave = Math.sin(flap - tf * 3.8) * tf * 0.018;
-          dx += -dy * wave;
-          dy += dx * wave;
-          const wLen = Math.hypot(dx, dy) || 1;
-          dx /= wLen;
-          dy /= wLen;
-        }
-
-        curr.x = prev.x + dx * segLen;
-        curr.y = prev.y + dy * segLen;
-      }
-
-      for (let i = 0; i < NUM_BONES; i++) {
-        const a = m.spine[Math.max(0, i - 1)];
-        const b = m.spine[Math.min(NUM_BONES - 1, i + 1)];
-        let fx = a.x - b.x;
-        let fy = a.y - b.y;
-        const fl = Math.hypot(fx, fy) || 1;
-        fx /= fl;
-        fy /= fl;
-        m.spine[i].tx = fx;
-        m.spine[i].ty = fy;
-        m.spine[i].rx = -fy;
-        m.spine[i].ry = fx;
-      }
+      stepMantaSpine(
+        m.spine,
+        nextHeadX,
+        nextHeadY,
+        m.z,
+        m.heading,
+        flap,
+        scalePx * m.depthScale,
+        (sx, sy) => sampleCurrent(sx, sy, t),
+        dt
+      );
     };
 
     const drawRay = (
@@ -762,8 +874,22 @@ export default function HeroMantaOverlay({
       scalePx: number,
       isDark: boolean
     ) => {
-      const { flap } = strokeKinematics(m, t);
-      const STEPS = 44;
+      const { flap } = computeMobuliformStroke(
+        t,
+        PULSE_PERIOD,
+        m.flapSpeed,
+        m.flapPhase
+      );
+      const pal = m.palette;
+      const coreRgb = isDark ? pal.darkCore : pal.lightCore;
+      const midRgb = isDark ? pal.darkMid : pal.lightMid;
+      const edgeRgb = isDark ? pal.darkEdge : pal.lightEdge;
+      const rimRgb = isDark ? pal.darkRim : pal.lightRim;
+      const glowRgb = isDark ? pal.darkGlow : pal.lightGlow;
+      const hiRgb = isDark ? pal.darkHighlight : pal.lightHighlight;
+
+      // All-in fidelity contour sampling for silky banked wing curves
+      const STEPS = 72;
 
       const leadPts = [];
       const trailPts = [];
@@ -792,10 +918,8 @@ export default function HeroMantaOverlay({
         ctx.lineWidth = Math.max(0.8, (1 - frac) * 3.8 * sizeMult * 0.72);
         ctx.lineCap = 'round';
         const tailAlpha =
-          (1 - frac * 0.78) * (isDark ? 0.68 : 0.42) * m.depthTone;
-        ctx.strokeStyle = isDark
-          ? `rgba(148, 226, 255, ${tailAlpha.toFixed(3)})`
-          : `rgba(18, 92, 146, ${tailAlpha.toFixed(3)})`;
+          (1 - frac * 0.78) * (isDark ? 0.68 : 0.48) * m.depthTone;
+        ctx.strokeStyle = `rgba(${rimRgb}, ${tailAlpha.toFixed(3)})`;
         ctx.stroke();
       }
       for (let i = tailStartBone + 1; i < NUM_BONES - 1; i++) {
@@ -810,9 +934,7 @@ export default function HeroMantaOverlay({
         ctx.beginPath();
         ctx.moveTo(bone.x - (dy / len) * half, bone.y + (dx / len) * half);
         ctx.lineTo(bone.x + (dy / len) * half, bone.y - (dx / len) * half);
-        ctx.strokeStyle = isDark
-          ? `rgba(190, 241, 255, ${(0.34 * (1 - frac * 0.65) * m.depthTone).toFixed(3)})`
-          : `rgba(106, 194, 230, ${(0.3 * (1 - frac * 0.65) * m.depthTone).toFixed(3)})`;
+        ctx.strokeStyle = `rgba(${hiRgb}, ${(0.34 * (1 - frac * 0.65) * m.depthTone).toFixed(3)})`;
         ctx.lineWidth = Math.max(0.55, 0.9 * (1 - frac * 0.45));
         ctx.stroke();
       }
@@ -841,36 +963,15 @@ export default function HeroMantaOverlay({
         scalePx * 1.05
       );
       if (isDark) {
-        grad.addColorStop(0, `rgba(4, 14, 24, ${(0.36 * m.depthTone).toFixed(3)})`);
-        grad.addColorStop(
-          0.58,
-          `rgba(10, 32, 52, ${(0.32 * m.depthTone).toFixed(3)})`
-        );
-        grad.addColorStop(
-          0.88,
-          `rgba(34, 114, 166, ${(0.28 * m.depthTone).toFixed(3)})`
-        );
-        grad.addColorStop(
-          1,
-          `rgba(155, 228, 255, ${(0.44 * m.depthTone).toFixed(3)})`
-        );
+        grad.addColorStop(0, `rgba(${coreRgb}, ${(0.42 * m.depthTone).toFixed(3)})`);
+        grad.addColorStop(0.58, `rgba(${midRgb}, ${(0.36 * m.depthTone).toFixed(3)})`);
+        grad.addColorStop(0.88, `rgba(${edgeRgb}, ${(0.32 * m.depthTone).toFixed(3)})`);
+        grad.addColorStop(1, `rgba(${rimRgb}, ${(0.48 * m.depthTone).toFixed(3)})`);
       } else {
-        grad.addColorStop(
-          0,
-          `rgba(62, 144, 194, ${(0.2 * m.depthTone).toFixed(3)})`
-        );
-        grad.addColorStop(
-          0.6,
-          `rgba(92, 182, 224, ${(0.18 * m.depthTone).toFixed(3)})`
-        );
-        grad.addColorStop(
-          0.9,
-          `rgba(142, 214, 245, ${(0.18 * m.depthTone).toFixed(3)})`
-        );
-        grad.addColorStop(
-          1,
-          `rgba(235, 252, 255, ${(0.46 * m.depthTone).toFixed(3)})`
-        );
+        grad.addColorStop(0, `rgba(${coreRgb}, ${(0.23 * m.depthTone).toFixed(3)})`);
+        grad.addColorStop(0.6, `rgba(${midRgb}, ${(0.2 * m.depthTone).toFixed(3)})`);
+        grad.addColorStop(0.9, `rgba(${edgeRgb}, ${(0.2 * m.depthTone).toFixed(3)})`);
+        grad.addColorStop(1, `rgba(${hiRgb}, ${(0.48 * m.depthTone).toFixed(3)})`);
       }
       ctx.fillStyle = grad;
       ctx.fill();
@@ -886,36 +987,24 @@ export default function HeroMantaOverlay({
       const leftGlow = 0.08 + Math.max(0, leftTip.slope) * 0.22;
       const rightGlow = 0.08 + Math.max(0, rightTip.slope) * 0.22;
       if (isDark) {
-        sheenGrad.addColorStop(
-          0,
-          `rgba(155, 232, 255, ${(leftGlow * 1.4).toFixed(3)})`
-        );
-        sheenGrad.addColorStop(0.5, 'rgba(10, 26, 44, 0)');
-        sheenGrad.addColorStop(
-          1,
-          `rgba(155, 232, 255, ${(rightGlow * 1.4).toFixed(3)})`
-        );
+        sheenGrad.addColorStop(0, `rgba(${rimRgb}, ${(leftGlow * 1.4).toFixed(3)})`);
+        sheenGrad.addColorStop(0.5, `rgba(${coreRgb}, 0)`);
+        sheenGrad.addColorStop(1, `rgba(${rimRgb}, ${(rightGlow * 1.4).toFixed(3)})`);
       } else {
-        sheenGrad.addColorStop(
-          0,
-          `rgba(255, 255, 255, ${(leftGlow * 1.5).toFixed(3)})`
-        );
-        sheenGrad.addColorStop(0.5, 'rgba(14, 116, 178, 0)');
-        sheenGrad.addColorStop(
-          1,
-          `rgba(255, 255, 255, ${(rightGlow * 1.5).toFixed(3)})`
-        );
+        sheenGrad.addColorStop(0, `rgba(255, 255, 255, ${(leftGlow * 1.5).toFixed(3)})`);
+        sheenGrad.addColorStop(0.5, `rgba(${coreRgb}, 0)`);
+        sheenGrad.addColorStop(1, `rgba(255, 255, 255, ${(rightGlow * 1.5).toFixed(3)})`);
       }
       ctx.fillStyle = sheenGrad;
       ctx.fillRect(0, 0, W, H);
 
-      // Fine moving caustic threads
+      // Fine moving caustic threads (all-in fidelity: 10 strands per wing)
       ctx.save();
       ctx.globalCompositeOperation = isDark ? 'screen' : 'lighter';
       ctx.lineCap = 'round';
       for (let side = -1; side <= 1; side += 2) {
-        for (let strand = 0; strand < 7; strand++) {
-          const start = 0.12 + strand * 0.105;
+        for (let strand = 0; strand < 10; strand++) {
+          const start = 0.09 + strand * 0.082;
           ctx.beginPath();
           for (let step = 0; step <= 8; step++) {
             const q = step / 8;
@@ -932,12 +1021,10 @@ export default function HeroMantaOverlay({
             else ctx.lineTo(p.sx, p.sy);
           }
           ctx.strokeStyle = isDark
-            ? 'rgba(175, 234, 255, 0.09)'
+            ? `rgba(${rimRgb}, 0.11)`
             : 'rgba(255, 255, 255, 0.28)';
           ctx.lineWidth = 0.65 + 0.35 * (0.5 + 0.5 * Math.sin(t * 0.8 + strand));
-          ctx.shadowColor = isDark
-            ? 'rgba(90, 203, 255, 0.26)'
-            : 'rgba(91, 196, 241, 0.38)';
+          ctx.shadowColor = `rgba(${glowRgb}, ${isDark ? 0.28 : 0.38})`;
           ctx.shadowBlur = 3;
           ctx.stroke();
         }
@@ -957,17 +1044,13 @@ export default function HeroMantaOverlay({
         if (sp.isRing) {
           ctx.beginPath();
           ctx.arc(p.sx, p.sy, rad * 1.12, 0, Math.PI * 2);
-          ctx.strokeStyle = isDark
-            ? `rgba(186, 240, 255, ${(a * 0.85).toFixed(3)})`
-            : `rgba(235, 250, 255, ${(a * 1.15).toFixed(3)})`;
+          ctx.strokeStyle = `rgba(${hiRgb}, ${(a * (isDark ? 0.85 : 1.15)).toFixed(3)})`;
           ctx.lineWidth = Math.max(0.75, rad * 0.3);
           ctx.stroke();
         } else {
           ctx.beginPath();
           ctx.arc(p.sx, p.sy, rad, 0, Math.PI * 2);
-          ctx.fillStyle = isDark
-            ? `rgba(176, 236, 255, ${a.toFixed(3)})`
-            : `rgba(240, 251, 255, ${(a * 1.2).toFixed(3)})`;
+          ctx.fillStyle = `rgba(${hiRgb}, ${(a * (isDark ? 1.0 : 1.2)).toFixed(3)})`;
           ctx.fill();
         }
       }
@@ -977,14 +1060,12 @@ export default function HeroMantaOverlay({
         const sp = microSpeckles[i];
         const p = projectSurface(m, sp.x, sp.y, flap, scalePx);
         const a = sp.alpha * (isDark ? 0.55 : 0.38) * m.depthTone;
-        ctx.fillStyle = isDark
-          ? `rgba(218, 247, 255, ${a.toFixed(3)})`
-          : `rgba(235, 251, 255, ${(a * 1.1).toFixed(3)})`;
+        ctx.fillStyle = `rgba(${hiRgb}, ${(a * (isDark ? 1.0 : 1.1)).toFixed(3)})`;
         const s = sp.size * p.persp;
         ctx.fillRect(p.sx - s * 0.5, p.sy - s * 0.5, s, s);
       }
 
-      // Paired cephalic lobes & ice-cyan mouth glow (no eyes)
+      // Paired cephalic lobes & glowing mouth (no eyes)
       for (const side of [-1, 1]) {
         const lobeA = projectSurface(m, side * 0.045, -0.57, flap, scalePx);
         const lobeB = projectSurface(m, side * 0.14, -0.46, flap, scalePx);
@@ -996,9 +1077,7 @@ export default function HeroMantaOverlay({
           lobeB.sx,
           lobeB.sy
         );
-        ctx.strokeStyle = isDark
-          ? 'rgba(142, 222, 255, 0.42)'
-          : 'rgba(91, 190, 231, 0.38)';
+        ctx.strokeStyle = `rgba(${isDark ? rimRgb : midRgb}, ${isDark ? 0.44 : 0.42})`;
         ctx.lineWidth = Math.max(1, scalePx * 0.009);
         ctx.stroke();
       }
@@ -1008,13 +1087,9 @@ export default function HeroMantaOverlay({
       ctx.beginPath();
       ctx.moveTo(mouthL.sx, mouthL.sy);
       ctx.quadraticCurveTo(mouthC.sx, mouthC.sy + 1, mouthR.sx, mouthR.sy);
-      ctx.strokeStyle = isDark
-        ? 'rgba(184, 244, 255, 0.98)'
-        : 'rgba(230, 252, 255, 0.98)';
+      ctx.strokeStyle = `rgba(${hiRgb}, 0.98)`;
       ctx.lineWidth = Math.max(1.5, scalePx * 0.016);
-      ctx.shadowColor = isDark
-        ? 'rgba(88, 215, 255, 0.95)'
-        : 'rgba(82, 197, 244, 0.78)';
+      ctx.shadowColor = `rgba(${glowRgb}, ${isDark ? 0.95 : 0.78})`;
       ctx.shadowBlur = isDark ? 12 : 9;
       ctx.stroke();
       ctx.restore();
@@ -1027,13 +1102,9 @@ export default function HeroMantaOverlay({
         if (i === 0) ctx.moveTo(p.sx, p.sy);
         else ctx.lineTo(p.sx, p.sy);
       }
-      ctx.strokeStyle = isDark
-        ? `rgba(186, 242, 255, ${(0.88 * m.depthTone).toFixed(3)})`
-        : `rgba(14, 132, 202, ${(0.55 * m.depthTone).toFixed(3)})`;
-      ctx.lineWidth = isDark ? 1.85 : 1.5;
-      ctx.shadowColor = isDark
-        ? 'rgba(56, 189, 248, 0.85)'
-        : 'rgba(56, 189, 248, 0.42)';
+      ctx.strokeStyle = `rgba(${rimRgb}, ${((isDark ? 0.88 : 0.62) * m.depthTone).toFixed(3)})`;
+      ctx.lineWidth = isDark ? 1.85 : 1.55;
+      ctx.shadowColor = `rgba(${glowRgb}, ${isDark ? 0.85 : 0.45})`;
       ctx.shadowBlur = isDark ? 12 : 7;
       ctx.stroke();
 
@@ -1046,22 +1117,16 @@ export default function HeroMantaOverlay({
         if (i === 0) trailCtx.moveTo(p.sx, p.sy);
         else trailCtx.lineTo(p.sx, p.sy);
       }
-      trailCtx.strokeStyle = isDark
-        ? `rgba(92, 206, 255, ${(0.18 * m.depthTone).toFixed(3)})`
-        : `rgba(56, 172, 232, ${(0.11 * m.depthTone).toFixed(3)})`;
+      trailCtx.strokeStyle = `rgba(${glowRgb}, ${((isDark ? 0.18 : 0.12) * m.depthTone).toFixed(3)})`;
       trailCtx.lineWidth = 2.0;
-      trailCtx.shadowColor = isDark
-        ? 'rgba(56, 189, 248, 0.6)'
-        : 'rgba(56, 189, 248, 0.25)';
+      trailCtx.shadowColor = `rgba(${glowRgb}, ${isDark ? 0.6 : 0.25})`;
       trailCtx.shadowBlur = isDark ? 10 : 5;
       trailCtx.stroke();
 
       for (const tip of [leftTip, rightTip]) {
         trailCtx.beginPath();
         trailCtx.arc(tip.sx, tip.sy, 2.6 * m.depthTone, 0, Math.PI * 2);
-        trailCtx.fillStyle = isDark
-          ? `rgba(168, 236, 255, ${(0.28 * m.depthTone).toFixed(3)})`
-          : `rgba(56, 182, 242, ${(0.16 * m.depthTone).toFixed(3)})`;
+        trailCtx.fillStyle = `rgba(${rimRgb}, ${((isDark ? 0.28 : 0.18) * m.depthTone).toFixed(3)})`;
         trailCtx.fill();
       }
 
@@ -1071,9 +1136,7 @@ export default function HeroMantaOverlay({
         if (i === tailStartBone) trailCtx.moveTo(b.x, b.y);
         else trailCtx.lineTo(b.x, b.y);
       }
-      trailCtx.strokeStyle = isDark
-        ? `rgba(125, 211, 252, ${(0.14 * m.depthTone).toFixed(3)})`
-        : `rgba(32, 138, 198, ${(0.09 * m.depthTone).toFixed(3)})`;
+      trailCtx.strokeStyle = `rgba(${edgeRgb}, ${((isDark ? 0.14 : 0.1) * m.depthTone).toFixed(3)})`;
       trailCtx.lineWidth = 1.4;
       trailCtx.stroke();
       trailCtx.restore();
@@ -1084,9 +1147,7 @@ export default function HeroMantaOverlay({
         if (i === 0) ctx.moveTo(p.sx, p.sy);
         else ctx.lineTo(p.sx, p.sy);
       }
-      ctx.strokeStyle = isDark
-        ? `rgba(125, 211, 252, ${(0.42 * m.depthTone).toFixed(3)})`
-        : `rgba(18, 118, 178, ${(0.28 * m.depthTone).toFixed(3)})`;
+      ctx.strokeStyle = `rgba(${isDark ? rimRgb : coreRgb}, ${((isDark ? 0.42 : 0.34) * m.depthTone).toFixed(3)})`;
       ctx.lineWidth = 1.1;
       ctx.shadowBlur = 4;
       ctx.stroke();
@@ -1130,7 +1191,7 @@ export default function HeroMantaOverlay({
       rays.forEach((m, idx) => {
         const lensEl = lensRefs.current[idx];
         if (!lensEl) return;
-        const scalePx = m.baseRadius * sizeMult * 0.88;
+        const scalePx = m.baseRadius * sizeMult * 0.88 * m.depthScale;
         const bodyCenter = sampleSpine(m.spine, 0.235);
         const bodyAngle =
           Math.atan2(bodyCenter.ty, bodyCenter.tx) + Math.PI * 0.5;
@@ -1139,8 +1200,9 @@ export default function HeroMantaOverlay({
         // Exact match to buildRayGlassAssets() s = min(280,250)*0.45 = 112.5 scaled to 520x460
         const glassScaleX = scalePx / (112.5 * (lensW / MAP_W));
         const glassScaleY = scalePx / (112.5 * (lensH / MAP_H));
-        const bankScaleX = Math.max(0.82, Math.cos(m.bank));
-        lensEl.style.transform = `translate3d(${tx.toFixed(1)}px, ${ty.toFixed(1)}px, 0) rotate(${bodyAngle.toFixed(4)}rad) scale(${(glassScaleX * bankScaleX).toFixed(3)}, ${glassScaleY.toFixed(3)})`;
+        const bankScaleX = Math.max(0.76, Math.cos(m.bank));
+        const pitchScaleY = Math.max(0.84, Math.cos(m.pitch));
+        lensEl.style.transform = `translate3d(${tx.toFixed(1)}px, ${ty.toFixed(1)}px, 0) rotate(${bodyAngle.toFixed(4)}rad) scale(${(glassScaleX * bankScaleX).toFixed(3)}, ${(glassScaleY * pitchScaleY).toFixed(3)})`;
       });
     };
 
