@@ -24,6 +24,7 @@ import {
   TidalWashVariant,
 } from './webgl/tidalWashCanvas';
 import CardSwap, { Card, type CardSwapHandle } from './components/CardSwap';
+import HeroMantaOverlay from './components/HeroMantaOverlay';
 
 gsap.registerPlugin(ScrollTrigger);
 import imgLocalAi from './assets/images/project_local_ai_infra_1795188550548.jpg';
@@ -1051,6 +1052,7 @@ export default function App() {
     pillars: 0,
   });
 
+  const heroSectionRef = useRef<HTMLElement | null>(null);
   const heroCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const heroControllerRef = useRef<HeroCanvasController | null>(null);
   const tidalCanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -1835,13 +1837,14 @@ export default function App() {
         {/* ===================================================================
             SECTION 1: HERO (#home): Interactive WebGL2 Ocean Surface
            =================================================================== */}
-        <section id="home" className="hero">
+        <section id="home" className="hero" ref={heroSectionRef}>
           <canvas
             ref={heroCanvasRef}
             className="hero-canvas"
             aria-hidden="true"
           />
           <div className="hero-vignette" aria-hidden="true" />
+          <HeroMantaOverlay theme={theme} heroRef={heroSectionRef} />
 
           <div className="hero-center-stage" ref={heroNameStageRef}>
             <LineReveal

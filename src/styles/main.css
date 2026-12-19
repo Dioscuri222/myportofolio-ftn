@@ -802,6 +802,61 @@ img {
   pointer-events: none;
 }
 
+.hero-manta-canvas-layer {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 0;
+  z-index: 56;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.hero-manta-canvas {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.hero-manta-svg-defs {
+  position: fixed;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.hero-manta-glass-layer {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 0;
+  z-index: 55;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.hero-manta-glass-lens {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 520px;
+  height: 460px;
+  transform-origin: center center;
+  will-change: transform;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  mask-position: center;
+}
+
 .hero-vignette {
   position: absolute;
   inset: 0;
@@ -837,6 +892,29 @@ html[data-theme='dark'] .hero-vignette {
   gap: 1.25rem;
   padding: 6.5rem 1.25rem 3rem;
   text-align: center;
+}
+
+.hero-center-stage::before {
+  content: '';
+  position: absolute;
+  inset: 14% 12%;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse 52% 48% at 50% 50%,
+    rgba(242, 249, 255, 0.56) 0%,
+    rgba(242, 249, 255, 0.24) 55%,
+    rgba(242, 249, 255, 0) 100%
+  );
+}
+
+html[data-theme='dark'] .hero-center-stage::before {
+  background: radial-gradient(
+    ellipse 52% 48% at 50% 50%,
+    rgba(10, 37, 64, 0.54) 0%,
+    rgba(10, 37, 64, 0.22) 55%,
+    rgba(10, 37, 64, 0) 100%
+  );
 }
 
 .hero-center-name {
@@ -885,7 +963,7 @@ html[data-theme='dark'] .hero-center-name .line-inner {
   justify-content: space-between;
   gap: 0.75rem 1.5rem;
   border-top: 1px solid var(--line);
-  padding-block: 1rem 2.25rem;
+  padding-block: 0.9rem 0.65rem;
   font-size: 0.8125rem;
   font-weight: 500;
   color: var(--muted);
@@ -926,8 +1004,9 @@ html[data-theme='dark'] .hero-center-name .line-inner {
   position: relative;
   z-index: 5;
   width: 100%;
-  height: clamp(1.75rem, 4vw, 3.25rem);
+  height: clamp(1.15rem, 2.3vw, 2rem);
   display: block;
+  margin-top: 0.5rem;
   margin-bottom: -1px;
   color: var(--background);
 }
